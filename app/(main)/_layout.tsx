@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { BookOpen, CalendarDays, Settings } from 'lucide-react-native';
+import { AlertTriangle, BookOpen, CalendarDays, ClipboardList, Settings } from 'lucide-react-native';
 import { useApp } from '@/state/app';
 import { useColors } from '@/ui/useColors';
 import { TabIcon } from '@/ui/TabIcon';
@@ -15,6 +15,8 @@ export default function MainLayout() {
 			tabBarLabelStyle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
 		}}>
 			<Tabs.Screen name="menu" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon={CalendarDays} focused={focused} /> }} />
+			<Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: ({ focused }) => <TabIcon icon={ClipboardList} focused={focused} /> }} />
+			<Tabs.Screen name="kulang" options={{ title: 'Kulang', tabBarIcon: ({ focused }) => <TabIcon icon={AlertTriangle} focused={focused} /> }} />
 			<Tabs.Screen name="glossary" options={{ title: 'Glossary', tabBarIcon: ({ focused }) => <TabIcon icon={BookOpen} focused={focused} /> }} />
 			<Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ focused }) => <TabIcon icon={Settings} focused={focused} /> }} />
 		</Tabs>

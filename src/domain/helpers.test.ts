@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, daysBetween, todayManila } from './dates.ts';
+import { addDays, daysBetween, todayManila, toManilaInput, fromManilaInput } from './dates.ts';
 import { wrapText } from './text.ts';
 import { checkPin, hashPin, validPin } from './pin.ts';
 import { parsePeso, centavosToInput } from './money.parse.ts';
@@ -39,4 +39,12 @@ test('parsePeso: exact centavos, rejects junk', () => {
 	assert.equal(parsePeso(''), null);
 	assert.equal(centavosToInput(9950), '99.50');
 	assert.equal(centavosToInput(12000), '120');
+});
+
+test('received-at editing round-trips through Manila time', () => {
+	assert.equal(toManilaInput('2026-12-07T16:30:00.000Z'), '2026-12-08 00:30');
+	assert.equal(fromManilaInput('2026-12-08 00:30'), '2026-12-07T16:30:00.000Z');
+	assert.equal(fromManilaInput('2026-12-08 7:05'), '2026-12-07T23:05:00.000Z');
+	assert.equal(fromManilaInput('2026-12-08 25:00'), null);
+	assert.equal(fromManilaInput('yesterday'), null);
 });

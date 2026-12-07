@@ -39,6 +39,7 @@ p{margin:0 0 12px;max-width:70ch}
 .st .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--bg);border:3px solid var(--pri);color:var(--pri);position:relative;z-index:1}
 .st.skip .dot{border-style:dashed;border-color:var(--warn);color:var(--warn)}
 .st.now .dot{background:var(--pri);color:#fff}
+.st.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
 .st::before{content:"";position:absolute;left:44px;right:0;top:20px;height:3px;background:var(--pri);opacity:.35}
 .st:last-child::before{display:none}
 .st .card{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:14px;height:calc(100% - 58px)}
@@ -78,18 +79,20 @@ svg text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;paint-order:stroke
 <header class="band top">
  <div class="wrap">
   <h1>Ponx's KitcheNet: build plan, scaffold to sync</h1>
-  <p class="lede">The scaffold is underway on Expo SDK 58. P1 to P4 come next, in order, and each phase must pass its tests before the next starts. P1 to P3 can start now. <b>P4 needs four answers about the data model and sync first</b> (see the decisions below).</p>
+  <p class="lede">Scaffold and P1 are written and committed; P2 is in progress. All four data-model decisions are settled. Code comes first for every phase. UI checking on Android happens once all features exist.</p>
   <div class="ask">
-   <span class="chip c-ok">✓ mise: node 22, java 17</span>
-   <span class="chip c-pri">Now: scaffold</span>
-   <span class="chip c-warn">4 decisions open, needed by P4</span>
-   <span class="chip c-warn">P0 skipped: Nearby unverified on device</span>
+   <span class="chip c-ok">✓ Scaffold committed</span>
+   <span class="chip c-ok">✓ P1 committed · 29 tests</span>
+   <span class="chip c-pri">Now: P2 screens</span>
+   <span class="chip c-ok">✓ 4 decisions settled</span>
+   <span class="chip c-warn">No emulator on this machine</span>
+   <span class="chip c-warn">P0 skipped: Nearby unverified</span>
   </div>
 
   <div class="route" aria-label="Phase route">
    <div class="st skip"><div class="dot">P0</div><div class="card"><h3>Nearby spike</h3><ul><li>Skipped by request</li><li>Nearby transport written to the <code>SyncTransport</code> interface</li><li>Marked <b>UNVERIFIED ON DEVICE</b></li></ul><div class="gate"><b>Gate:</b> 2 real phones: discovery, 500 KB, reconnect, 10 syncs</div></div></div>
-   <div class="st now"><div class="dot">P1</div><div class="card"><h3>Menu publishing</h3><ul><li>Setup, theme, DB and migrations</li><li>Glossary, menu builder</li><li>Skia collage and Taglish caption</li><li>Backup and restore zip</li></ul><div class="gate"><b>Gate:</b> 10-item menu → PNGs and caption in under 3 min</div></div></div>
-   <div class="st"><div class="dot">P2</div><div class="card"><h3>Orders and capacity</h3><ul><li>Customers, autocomplete</li><li>Demand view, cooked count</li><li>FCFS allocation (pure)</li><li>Kulang queue</li></ul><div class="gate"><b>Gate:</b> 30 orders, 8 items, shortfall resolves FCFS</div></div></div>
+   <div class="st done"><div class="dot">P1</div><div class="card"><h3>Menu publishing</h3><ul><li>✓ Setup, theme, DB and migrations</li><li>✓ Glossary, menu builder</li><li>✓ Skia collage and Taglish caption</li><li>✓ Backup and restore zip</li><li>Not yet run on Android</li></ul><div class="gate"><b>Gate:</b> 10-item menu → PNGs and caption in under 3 min</div></div></div>
+   <div class="st now"><div class="dot">P2</div><div class="card"><h3>Orders and capacity</h3><ul><li>✓ FCFS allocation, demand, kulang ranking: pure + tested</li><li>✓ Name matching, received-at editing: tested</li><li>✓ Order, customer, cooked-count repos</li><li>Screens: orders list done; form, cooked count, Kulang next</li></ul><div class="gate"><b>Gate:</b> 30 orders, 8 items, shortfall resolves FCFS</div></div></div>
    <div class="st"><div class="dot">P3</div><div class="card"><h3>Bayad and utang</h3><ul><li>Payments, FIFO apply</li><li>Ledger, credit, merge</li><li>Order Slip and Acknowledgment Receipt PNGs</li></ul><div class="gate"><b>Gate:</b> balances right across 3 menus</div></div></div>
    <div class="st"><div class="dot">P4</div><div class="card"><h3>Field phones and sync</h3><ul><li>Roles, QR pairing</li><li>LAN, QR and Nearby transports</li><li>Field app: Sell, Deliveries, Sync</li><li>Audit and shift close</li></ul><div class="gate"><b>Gate:</b> 2 Field phones full loop; re-sync is a no-op</div></div></div>
   </div>
@@ -97,16 +100,16 @@ svg text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;paint-order:stroke
 </header>
 
 <nav class="toc scroll" aria-label="Sections">
- <a href="#decisions">Decisions</a><a href="#stack">Stack</a><a href="#arch">Architecture</a><a href="#sync">Sync</a><a href="#tests">Tests</a><a href="#web">Web preview</a><a href="#device">Real-device list</a>
+ <a href="#decisions">Decisions</a><a href="#stack">Stack</a><a href="#arch">Architecture</a><a href="#sync">Sync</a><a href="#tests">Tests</a><a href="#web">Web preview</a><a href="#verify">Verification</a><a href="#device">Real-device list</a>
 </nav>
 
 <section class="band" id="decisions">
  <div class="wrap">
-  <h2>Four sync rules need a table that §3 doesn't have</h2>
-  <p>Section 4 of the instructions depends on rows that the section 3 data model doesn't define. These are data-model and sync decisions, so they are yours to make. The defaults below are what I'll build if you agree. None of them blocks P1 to P3.</p>
+  <h2>Four sync gaps in §3, all decided</h2>
+  <p>Section 4 of the instructions depended on rows that the section 3 data model didn't define. You accepted the proposals below. They are now in the schema (<code>src/db/schema.ts</code>) and recorded in <code>docs/instructions.md</code> §3.</p>
   <div class="scroll">
   <table class="stack">
-   <thead><tr><th>Gap</th><th>Proposed default</th><th>Why</th></tr></thead>
+   <thead><tr><th>Gap</th><th>Decision</th><th>Why</th></tr></thead>
    <tbody>
     <tr><td>Delivery marks</td><td>New Field-owned table <code>delivery_events(id, order_id, field_id, kind 'delivered', at)</code> with sync columns. An order shows as delivered if any event exists.</td><td>§4 names <code>delivery_events</code>, but §3 doesn't define it. The Field phone can't edit Main's orders.</td></tr>
     <tr><td>Main corrections</td><td>New Main-owned table <code>corrections(id, target_table, target_id, kind 'void'|'adjust'|'merge', amount NULL, into_id NULL, reason)</code>. Balances and reports apply it.</td><td>§4 says to write void or adjust rows, but §3 has no table for them. Using <code>merge</code> also covers merging Field-proposed names without editing Field rows.</td></tr>
@@ -115,14 +118,14 @@ svg text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;paint-order:stroke
    </tbody>
   </table>
   </div>
-  <p class="mut" style="margin-top:12px">Also needed: a per-device <code>seq</code> counter (settings key <code>next_seq</code>), bumped in the same transaction as each syncable write. It is implied by §2 and changes no visible schema.</p>
+  <p class="mut" style="margin-top:12px">Also built: a per-device <code>seq</code> counter (settings key <code>next_seq</code>), bumped in the same transaction as every syncable write.</p>
  </div>
 </section>
 
 <section class="band" id="stack" style="background:var(--surf)">
  <div class="wrap cols">
   <div>
-   <h2>Stack as installed, with three deviations</h2>
+   <h2>Stack as installed, with five deviations</h2>
    <div class="scroll"><table>
     <thead><tr><th>Piece</th><th>Version</th></tr></thead>
     <tbody>
@@ -143,6 +146,8 @@ svg text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;paint-order:stroke
     <li><b>NativeWind 4, not 5:</b> v5 is still a release candidate.</li>
     <li><b>Added by the brand spec:</b> <code>@expo-google-fonts/plus-jakarta-sans</code>, <code>lucide-react-native</code>.</li>
     <li><b>Jest:</b> installed as listed, but domain tests run on <code>node:test</code>, as the working rules say.</li>
+    <li><b>Added <code>expo-crypto</code>:</b> Hermes has no <code>crypto.getRandomValues</code>, which UUIDv7, PIN salts and sync keys need.</li>
+    <li><b>Status text tokens:</b> the brand green and amber are under 4.5:1 as text on white, so chips use darker <code>*-ink</code> tokens. The brand fills are unchanged.</li>
    </ul>
    <h3 style="margin-top:16px">mise tasks</h3>
    <pre><code>mise run test        # node:test over src/domain
@@ -201,6 +206,7 @@ mise run build:apk   # eas build --profile development -p android --local</code>
    <h2>Tests that gate each phase</h2>
    <ul>
     <li><b>Layout:</b> already passing; kept unchanged</li>
+    <li><b>Done so far:</b> 44 tests across layout, caption, capacity, names, dates, PIN, peso parsing and theme contrast</li>
     <li><b>Capacity:</b> FCFS by received_at, allocations reduce online capacity, kept resolutions, kulang ranking</li>
     <li><b>Ledger:</b> partial, utang across days, advance credit, FIFO apply, corrections</li>
     <li><b>Caption:</b> template fill, highlights line, captions per page</li>
@@ -240,6 +246,20 @@ mise run test -- --test-name-pattern lan-loopback   # same flow in node</code></
     <tr><td>expo-sqlite</td><td>wasm; Metro sends COOP/COEP headers</td></tr>
    </tbody>
   </table></div>
+ </div>
+</section>
+
+<section class="band" id="verify" style="background:var(--surf)">
+ <div class="wrap cols">
+  <div>
+   <h2>Code first, Android checks last</h2>
+   <p>At your request, every phase is written before any UI checking. Each phase is still gated by domain tests, typecheck and lint, then committed.</p>
+   <p>This machine has no Android emulator or system image and about 2 GB of free RAM. The emulator pass at the end needs either an emulator install here or your own run.</p>
+  </div>
+  <div class="panel">
+   <h3>One web spot check so far</h3>
+   <p>A headless-browser run of the web preview went setup → glossary → menu → collage preview with no errors, and the collage PNG rendered correctly. It replaces no Android check. Native SQLite, files, sharing, camera and backup don't run on web.</p>
+  </div>
  </div>
 </section>
 

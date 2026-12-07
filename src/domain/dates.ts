@@ -12,3 +12,17 @@ export function addDays(iso: string, n: number): string {
 export function daysBetween(fromIso: string, toIso: string): number {
 	return Math.round((Date.parse(toIso.slice(0, 10) + 'T00:00:00Z') - Date.parse(fromIso.slice(0, 10) + 'T00:00:00Z')) / 86_400_000);
 }
+
+/** ISO instant → "YYYY-MM-DD HH:MM" in Manila (for editing received-at). */
+export function toManilaInput(iso: string): string {
+	const d = new Date(Date.parse(iso) + 8 * 3_600_000);
+	return d.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/** "YYYY-MM-DD HH:MM" Manila → ISO instant; null if malformed. */
+export function fromManilaInput(s: string): string | null {
+	const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$/.exec(s.trim());
+	if (!m || Number(m[2]) > 23 || Number(m[3]) > 59) return null;
+	const t = Date.parse(`${m[1]}T${m[2]!.padStart(2, '0')}:${m[3]}:00+08:00`);
+	return Number.isNaN(t) ? null : new Date(t).toISOString();
+}

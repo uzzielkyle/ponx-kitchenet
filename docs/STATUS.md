@@ -29,3 +29,17 @@ Known gaps:
 - "Share menu" opens the share sheet once per image (expo-sharing takes one file at a time).
 - Restore replaces the DB file and reloads; a crash mid-copy would need a second restore.
 - The "under 3 minutes" P1 gate is a manual timing on a phone.
+
+## P2 — code done, UI not yet checked on Android
+Done:
+- `src/domain/capacity`: FCFS `allocate` by (received_at, order id), online cap = cooked − Σ allocations, kept resolutions (removed → 0, replaced → capped, replacement lines filled last so they never bump earlier customers), kulang queue oldest first, demand, per-item dashboard, replacement ranking (same category → enough left → ±20% → best seller → closest price), Taglish sorry message. P2 gate test: 30 orders over 8 items with a shortfall.
+- `src/domain/names.ts`: normalized names, Levenshtein, prefix-then-fuzzy (≤2) autocomplete, duplicate hints.
+- Orders: per-device numbers (`M-000123`), customer autocomplete (find-or-create by normalized name), qty steppers, note, editable received-at (Manila), deliver by Main or a Field phone, cancel with undo, restore, mark delivered.
+- Demand and cooked count: cooking guide, cooked count prefilled with demand, per-Field allocations (validated ≤ cooked), live dashboard (cooked / Field / ordered / filled / left). Saving marks the menu `capacity_set` and re-runs FCFS.
+- Kulang: per-line Replace (top 3 suggestions), Reduce, Remove, Copy message, Handled list with Undo.
+
+Untested: all P2 screens on Android.
+
+Known gaps / decisions:
+- Before a cooked count is set, an order's total uses ordered qty (expected charge); after, filled qty.
+- Editing quantities of a line already handled in Kulang is ignored (the decision stands); undo the decision first.

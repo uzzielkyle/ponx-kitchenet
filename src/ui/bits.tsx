@@ -139,3 +139,24 @@ export function Choices<T extends string>({ value, options, onChange }: { value:
 		</View>
 	);
 }
+
+/** − qty + with large targets. */
+export function Stepper({ value, onChange, max, label }: { value: number; onChange: (v: number) => void; max?: number; label: string }) {
+	const c = useColors();
+	const btn = (d: -1 | 1) => {
+		const disabled = d < 0 ? value <= 0 : max !== undefined && value >= max;
+		return (
+			<Pressable onPress={() => onChange(value + d)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${d < 0 ? 'Less' : 'More'} ${label}`}
+				className="w-12 h-12 rounded-input bg-primary-tint items-center justify-center" style={{ opacity: disabled ? 0.4 : 1 }}>
+				<Txt variant="title" className="text-primary" style={{ color: c.primary }}>{d < 0 ? '−' : '+'}</Txt>
+			</Pressable>
+		);
+	};
+	return (
+		<View className="flex-row items-center gap-2">
+			{btn(-1)}
+			<Txt variant="heading" className="min-w-8 text-center" style={{ fontVariant: ['tabular-nums'] }}>{value}</Txt>
+			{btn(1)}
+		</View>
+	);
+}
