@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { balanceBefore, buildLedgers, canonicalizer, customerStatus, lineCharge, utangList, type LCorrection, type LOrder, type LPayment } from './index.ts';
+
+const day = (d: number, h = 10) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
+const o = (id: string, cust: string, d: number, charge: number, cancelled = false): LOrder => ({ id, customerId: cust, at: day(d), number: id, charge, cancelled });
+const p = (id: string, cust: string, d: number, amount: number, orderId: string | null = null, h = 12): LPayment => ({ id, customerId: cust, orderId, amount, at: day(d, h), number: id, method: 'cash' });
+const base = { corrections: [] as LCorrection[], customers: [] };
+
+test('lineCharge uses filled qty once set', () => {
+	assert.equal(lineCharge({ qty: 3, filled_qty: null, unit_price: 100 }), 300);
+	assert.equal(lineCharge({ qty: 3, filled_qty: 1, unit_price: 100 }), 100);
+});
+
+test('P3 gate: 3 menus with partial, advance and FIFO payments', () => {
+	const orders = [o('A1', 'ana', 1, 30000), o('A2', 'ana', 2, 20000), o('A3', 'ana', 3, 15000), o('B1', 'ben', 1, 10000), o('B2', 'ben', 3, 12000)];
+	const payments = [
+		p('pa1', 'ana', 2, 10000),          // unlinked, partial → oldest (A1)
+		p('pa2', 'ana', 3, 15000, 'A3'),    // linked → A3 paid
+		p('pb1', 'ben', 1, 30000, null, 8), // advance before any order → credit pays B1 then B2
+	];
+	const L = buildLedgers({ ...base, orders, payments });
+	const ana = L.get('ana')!;
+	assert.equal(ana.balance, 30000 + 20000 + 15000 - 25000);
+	assert.deepEqual([...ana.orders.values()].map((x) => [x.paid, x.status]), [[10000, 'partial'], [0, 'unpaid'], [15000, 'paid']]);
+	assert.equal(ana.oldestUnpaidAt, day(1));
+	const ben = L.get('ben')!;
+	assert.equal(ben.balance, -8000);
+	assert.equal(customerStatus(ben.balance), 'credit');
+	assert.deepEqual([...ben.orders.values()].map((x) => x.status), ['paid', 'paid']);
+	assert.deepEqual(ben.timeline.map((e) => e.running), [-30000, -20000, -8000]);
+	assert.deepEqual(utangList(L).map((l) => l.customerId), ['ana']);
+});
+
+test('linked overpayment spills to older orders, then credit', () => {
+	const L = buildLedgers({ ...base, orders: [o('1', 'c', 1, 5000), o('2', 'c', 2, 5000)], payments: [p('x', 'c', 2, 12000, '2')] });
+	const c = L.get('c')!;
+	assert.deepEqual([...c.orders.values()].map((x) => x.status), ['paid', 'paid']);
+	assert.equal(c.balance, -2000);
+});
+
+test('cancelled orders and voided payments do not count', () => {
+	const corrections: LCorrection[] = [{ id: 'v', targetTable: 'payments', targetId: 'bad', kind: 'void', amount: null, intoId: null, at: day(3), reason: 'wrong' }];
+	const L = buildLedgers({ corrections, customers: [], orders: [o('1', 'c', 1, 5000), o('2', 'c', 2, 9000, true)], payments: [p('bad', 'c', 2, 5000)] });
+	assert.equal(L.get('c')!.balance, 5000);
+});
+
+test('adjustments change the balance and show in the timeline', () => {
+	const corrections: LCorrection[] = [{ id: 'a', targetTable: 'customers', targetId: 'c', kind: 'adjust', amount: -1000, intoId: null, at: day(2), reason: 'Discount' }];
+	const c = buildLedgers({ corrections, customers: [], orders: [o('1', 'c', 1, 5000)], payments: [] }).get('c')!;
+	assert.equal(c.balance, 4000);
+	assert.equal(c.timeline[1]!.ref, 'Discount');
+});
+
+test('merges (row field or correction) combine balances; cycles are safe', () => {
+	const customers = [{ id: 'lisa', name: 'Lisa', mergedIntoId: 'liza' }, { id: 'liza', name: 'Liza', mergedIntoId: null }];
+	const corrections: LCorrection[] = [{ id: 'm', targetTable: 'customers', targetId: 'fieldLiza', kind: 'merge', amount: null, intoId: 'liza', at: day(1), reason: null }];
+	const L = buildLedgers({ customers, corrections, orders: [o('1', 'lisa', 1, 1000), o('2', 'fieldLiza', 1, 2000)], payments: [p('x', 'liza', 2, 500)] });
+	assert.equal(L.get('liza')!.balance, 2500);
+	assert.equal(L.has('lisa'), false);
+	const loop = canonicalizer([{ id: 'a', name: 'a', mergedIntoId: 'b' }, { id: 'b', name: 'b', mergedIntoId: 'a' }], []);
+	assert.ok(['a', 'b'].includes(loop('a')));
+});
+
+test('balanceBefore gives the previous balance for an order slip', () => {
+	const c = buildLedgers({ ...base, orders: [o('1', 'c', 1, 5000), o('2', 'c', 3, 3000)], payments: [p('x', 'c', 2, 2000)] }).get('c')!;
+	assert.equal(balanceBefore(c, '2'), 3000);
+	assert.equal(balanceBefore(c, '1'), 0);
+});

@@ -43,3 +43,16 @@ Untested: all P2 screens on Android.
 Known gaps / decisions:
 - Before a cooked count is set, an order's total uses ordered qty (expected charge); after, filled qty.
 - Editing quantities of a line already handled in Kulang is ignored (the decision stands); undo the decision first.
+
+## P3 — code done, UI not yet checked on Android
+Done:
+- `src/domain/ledger`: balance = charges − payments + adjustments (computed, never stored); linked payments pay their order first, the rest pays oldest unpaid orders (FIFO), leftovers are advance credit; per-order Paid/Partial/Unpaid; utang list (biggest first, oldest unpaid date); running-balance timeline; voids, adjustments and merges via `corrections`; merge chains (row `merged_into_id` or correction) are cycle-safe. P3 gate test: 3 menus with partial, advance and FIFO payments.
+- Bayad: record (customer autocomplete, current utang/credit shown, "Pay all", Cash/GCash/Maya/Other, reference, editable time, optional order), list, detail with void (reason, confirm, undo).
+- Utang: total, list with status chips and days since oldest unpaid, all-customers view, search; customer ledger timeline with running balance, merge suggestions (Levenshtein ≤ 2), balance adjustment with reason.
+- Receipts: Skia PNG 1080 wide, always light. Order Slip (lines, total, previous balance, amount due) from the order screen or customer; Acknowledgment Receipt (balance before, bayad, remaining or credit) from the payment screen. Footer "Not an official receipt. Salamat po!" with a drawn 💜 (the brand font has no emoji).
+- Tabs: Menu, Orders, Kulang, Bayad, Utang, More (Glossary, Field phones, Sync, Audit, Settings).
+
+Untested: all P3 screens and receipt rendering on Android.
+
+Known gaps:
+- The ledger recomputes from all rows on each change; fine for a family business's volume, would need indexing past tens of thousands of orders.

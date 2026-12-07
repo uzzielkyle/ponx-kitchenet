@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { Ban, Check, Clock } from 'lucide-react-native';
+import { Ban, Check, Clock, HandCoins, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Choices, Field, SectionTitle, Stepper } from '@/ui/bits';
+import { Card, Chip, Choices, Field, SectionTitle, Stepper } from '@/ui/bits';
 import { menuItemsQuery } from '@/db/repos/menus';
 import { customersQuery } from '@/db/repos/customers';
 import { createOrder, groupOrders, orderRowsQuery, setOrderStatus, updateOrder } from '@/db/repos/orders';
@@ -16,6 +16,9 @@ import { fromManilaInput, toManilaInput } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from '@/ui/snackbar';
+import { useLedger } from '@/ui/useLedger';
+import { orderSlip, shareReceipt } from '@/services/receipts';
+import { canonicalizer } from '@/domain/ledger';
 
 export default function OrderEdit() {
 	const { id, menuId } = useLocalSearchParams<{ id: string; menuId: string }>();
@@ -25,6 +28,7 @@ export default function OrderEdit() {
 	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const existing = useMemo(() => groupOrders(rows).find((o) => o.order.id === id), [rows, id]);
 	const show = useSnack((s) => s.show);
+	const { ledgers, input } = useLedger();
 
 	const [name, setName] = useState<string | null>(null);
 	const [qty, setQty] = useState<Record<string, number> | null>(null);
@@ -96,6 +100,18 @@ export default function OrderEdit() {
 			</View>
 			<Txt variant="label">Delivered by</Txt>
 			<Choices value={v.assigned} onChange={setAssigned} options={[{ value: '', label: 'Me (Main)' }, ...fields.map((f) => ({ value: f.id, label: f.label }))]} />
+			{existing && status !== 'cancelled' ? (() => {
+				const cust = existing.order.customer_id ? canonicalizer(input.customers, input.corrections)(existing.order.customer_id) : null;
+				const ledger = cust ? ledgers.get(cust) : undefined;
+				const pay = ledger?.orders.get(existing.order.id);
+				return (
+					<View className="gap-2 mt-4">
+						{pay ? <Chip status={pay.status} label={pay.status === 'paid' ? 'Paid' : pay.status === 'partial' ? `Partial · ${peso(pay.charge - pay.paid)} left` : 'Unpaid'} /> : null}
+						<Button variant="secondary" icon={Share2} label="Share order slip" onPress={() => shareReceipt(orderSlip(existing.order.id, existing.customer, ledger)).catch((e: unknown) => notify('Could not share', String(e)))} />
+						{pay && pay.status !== 'paid' ? <Button variant="secondary" icon={HandCoins} label="Record bayad" onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} /> : null}
+					</View>
+				);
+			})() : null}
 			{existing && status !== 'cancelled' ? (
 				<View className="gap-2 mt-4">
 					{status === 'open' && !existing.order.assigned_field_id ? <Button variant="secondary" icon={Check} label="Mark delivered" onPress={() => { setOrderStatus(existing.order.id, 'delivered'); router.back(); }} /> : null}

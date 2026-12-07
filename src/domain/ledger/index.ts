@@ -3,3 +3,111 @@ export const lineCharge = (l: { qty: number; filled_qty: number | null; unit_pri
 
 export const hasKulang = (lines: { qty: number; filled_qty: number | null; resolution: string | null }[]) =>
 	lines.some((l) => l.filled_qty !== null && l.filled_qty < l.qty && !l.resolution);
+
+export interface LOrder { id: string; customerId: string; at: string; number: string; charge: number; cancelled: boolean }
+export interface LPayment { id: string; customerId: string; orderId: string | null; amount: number; at: string; number: string; method: string }
+export interface LCorrection { id: string; targetTable: string; targetId: string; kind: 'void' | 'adjust' | 'merge'; amount: number | null; intoId: string | null; at: string; reason: string | null }
+export interface LCustomer { id: string; name: string; mergedIntoId: string | null }
+
+/** Follows merged_into_id and Main's merge corrections to the surviving customer (cycle-safe). */
+export function canonicalizer(customers: LCustomer[], corrections: LCorrection[]): (id: string) => string {
+	const next = new Map<string, string>();
+	for (const c of customers) if (c.mergedIntoId) next.set(c.id, c.mergedIntoId);
+	for (const k of corrections) if (k.kind === 'merge' && k.targetTable === 'customers' && k.intoId) next.set(k.targetId, k.intoId);
+	return (id) => {
+		const seen = new Set<string>();
+		let cur = id;
+		while (next.has(cur) && !seen.has(cur)) { seen.add(cur); cur = next.get(cur)!; }
+		return cur;
+	};
+}
+
+export type PayStatus = 'paid' | 'partial' | 'unpaid';
+export interface OrderPay { charge: number; paid: number; status: PayStatus }
+export interface CustomerLedger {
+	customerId: string;
+	balance: number; // + utang, − advance credit
+	charges: number;
+	payments: number;
+	adjustments: number;
+	orders: Map<string, OrderPay>;
+	oldestUnpaidAt: string | null;
+	timeline: { at: string; kind: 'order' | 'payment' | 'adjust'; ref: string; amount: number; running: number }[];
+}
+
+export interface LedgerInput { orders: LOrder[]; payments: LPayment[]; corrections: LCorrection[]; customers: LCustomer[] }
+
+/**
+ * Balance = Σ charges − Σ payments + Σ adjustments, never stored (instructions §3).
+ * Payments linked to an order pay it first; unlinked money (and overflow) pays the oldest unpaid orders,
+ * and whatever is left is advance credit that pays future orders.
+ */
+export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
+	const canon = canonicalizer(input.customers, input.corrections);
+	const voided = new Set(input.corrections.filter((c) => c.kind === 'void').map((c) => `${c.targetTable}:${c.targetId}`));
+	const orders = input.orders.filter((o) => !o.cancelled && !voided.has(`orders:${o.id}`)).map((o) => ({ ...o, customerId: canon(o.customerId) }));
+	const payments = input.payments.filter((p) => !voided.has(`payments:${p.id}`)).map((p) => ({ ...p, customerId: canon(p.customerId) }));
+	const adjusts = input.corrections.filter((c) => c.kind === 'adjust' && c.targetTable === 'customers' && c.amount && !voided.has(`corrections:${c.id}`))
+		.map((c) => ({ ...c, customerId: canon(c.targetId) }));
+
+	const ids = new Set([...orders.map((o) => o.customerId), ...payments.map((p) => p.customerId), ...adjusts.map((a) => a.customerId)]);
+	const out = new Map<string, CustomerLedger>();
+	const byTime = <T extends { at: string; id: string }>(a: T, b: T) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
+
+	for (const cid of ids) {
+		const os = orders.filter((o) => o.customerId === cid).sort(byTime);
+		const ps = payments.filter((p) => p.customerId === cid).sort(byTime);
+		const as = adjusts.filter((a) => a.customerId === cid).sort(byTime);
+		const paid = new Map(os.map((o) => [o.id, 0]));
+		let pool = 0;
+		for (const p of ps) {
+			let left = p.amount;
+			if (p.orderId && paid.has(p.orderId)) {
+				const o = os.find((x) => x.id === p.orderId)!;
+				const take = Math.min(left, Math.max(0, o.charge - paid.get(o.id)!));
+				paid.set(o.id, paid.get(o.id)! + take);
+				left -= take;
+			}
+			pool += left;
+		}
+		for (const o of os) { // FIFO: oldest unpaid first
+			const take = Math.min(pool, Math.max(0, o.charge - paid.get(o.id)!));
+			paid.set(o.id, paid.get(o.id)! + take);
+			pool -= take;
+		}
+		const orderPay = new Map<string, OrderPay>(os.map((o) => {
+			const p = paid.get(o.id)!;
+			return [o.id, { charge: o.charge, paid: p, status: p >= o.charge ? 'paid' : p > 0 ? 'partial' : 'unpaid' }];
+		}));
+		const charges = os.reduce((s, o) => s + o.charge, 0);
+		const payTotal = ps.reduce((s, p) => s + p.amount, 0);
+		const adj = as.reduce((s, a) => s + a.amount!, 0);
+		const events = [
+			...os.map((o) => ({ at: o.at, id: o.id, kind: 'order' as const, ref: o.number, amount: o.charge })),
+			...ps.map((p) => ({ at: p.at, id: p.id, kind: 'payment' as const, ref: p.number, amount: -p.amount })),
+			...as.map((a) => ({ at: a.at, id: a.id, kind: 'adjust' as const, ref: a.reason ?? 'Adjustment', amount: a.amount! })),
+		].sort(byTime);
+		let running = 0;
+		out.set(cid, {
+			customerId: cid, charges, payments: payTotal, adjustments: adj, balance: charges - payTotal + adj, orders: orderPay,
+			oldestUnpaidAt: os.find((o) => paid.get(o.id)! < o.charge)?.at ?? null,
+			timeline: events.map((e) => ({ at: e.at, kind: e.kind, ref: e.ref, amount: e.amount, running: (running += e.amount) })),
+		});
+	}
+	return out;
+}
+
+export type CustomerStatus = 'paid' | 'unpaid' | 'credit';
+export const customerStatus = (balance: number): CustomerStatus => (balance > 0 ? 'unpaid' : balance < 0 ? 'credit' : 'paid');
+
+/** Utang list: who owes, biggest first. */
+export function utangList(ledgers: Map<string, CustomerLedger>): CustomerLedger[] {
+	return [...ledgers.values()].filter((l) => l.balance > 0).sort((a, b) => b.balance - a.balance || (a.oldestUnpaidAt ?? '').localeCompare(b.oldestUnpaidAt ?? ''));
+}
+
+/** Previous balance for an order slip: everything before this order, excluding it. */
+export function balanceBefore(l: CustomerLedger | undefined, orderRef: string): number {
+	if (!l) return 0;
+	const i = l.timeline.findIndex((e) => e.kind === 'order' && e.ref === orderRef);
+	return i <= 0 ? 0 : l.timeline[i - 1]!.running;
+}

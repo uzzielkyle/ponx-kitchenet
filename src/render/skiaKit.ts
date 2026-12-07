@@ -113,3 +113,15 @@ export function surface(w: number, h: number) {
 	if (!s) throw new Error('Could not create drawing surface');
 	return s;
 }
+
+/** Filled heart in a size×size box at (x, y). */
+export function drawHeart(c: SkCanvas, x: number, y: number, size: number, color: string) {
+	const k = size / 24;
+	const path = Skia.Path.MakeFromSVGString('M12 21C12 21 3 15 3 8.5A4.5 4.5 0 0 1 12 6A4.5 4.5 0 0 1 21 8.5C21 15 12 21 12 21Z');
+	if (!path) return;
+	c.save();
+	c.translate(x, y);
+	c.scale(k, k);
+	c.drawPath(path, paint(color));
+	c.restore();
+}

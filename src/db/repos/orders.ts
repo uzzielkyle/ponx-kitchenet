@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db, type Tx } from '../client';
-import { allocations, customers, menu_items, order_lines, orders } from '../schema';
+import { allocations, customers, dishes, menu_items, order_lines, orders } from '../schema';
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
@@ -163,4 +163,12 @@ export function clearResolution(lineId: string): void {
 		return tx.select().from(orders).where(eq(orders.id, line.order_id)).get()?.menu_id ?? null;
 	});
 	if (menuId) runAllocation(menuId);
+}
+
+/** Lines of one order with dish names, for slips. */
+export function orderLinesWithNames(orderId: string) {
+	return db.select({ line: order_lines, name: dishes.name }).from(order_lines)
+		.innerJoin(menu_items, eq(menu_items.id, order_lines.menu_item_id))
+		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
+		.where(and(eq(order_lines.order_id, orderId), isNull(order_lines.deleted_at))).all();
 }
