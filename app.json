@@ -41,7 +41,14 @@
           }
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow KitcheNet to use the camera for dish photos and pairing codes."
+        }
+      ],
+      "expo-nearby-connections"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -10,6 +10,7 @@ import { Card, Chip, EmptyState } from '@/ui/bits';
 import { MenuPicker } from '@/ui/MenuPicker';
 import { menuItemsQuery, menusQuery } from '@/db/repos/menus';
 import { groupOrders, orderRowsQuery } from '@/db/repos/orders';
+import { deliveryEventsQuery } from '@/db/repos/field';
 import { hasKulang, lineCharge } from '@/domain/ledger';
 import { usePickedMenu } from '@/state/menuPick';
 import { peso, shortDate } from '@/domain/money';
@@ -22,6 +23,8 @@ export default function Orders() {
 	const menuId = menu?.id ?? '';
 	const { data: rows } = useLiveQuery(orderRowsQuery(menuId), [menuId]);
 	const { data: items } = useLiveQuery(menuItemsQuery(menuId), [menuId]);
+	const { data: events } = useLiveQuery(deliveryEventsQuery());
+	const deliveredByField = new Set(events.map((e) => e.order_id));
 	const names = useMemo(() => new Map(items.map((i) => [i.id, i.name])), [items]);
 	const list = useMemo(() => groupOrders(rows).filter((o) => o.order.source === 'online'), [rows]);
 
@@ -44,7 +47,7 @@ export default function Orders() {
 							<Txt variant="heading" className="flex-1" numberOfLines={1}>{o.customer}</Txt>
 							<Money>{peso(total)}</Money>
 						</View>
-						<Txt variant="caption" className="text-muted">{o.order.number} · {toManilaInput(o.order.received_at).slice(11)}{o.order.status !== 'open' ? ` · ${o.order.status === 'cancelled' ? 'Cancelled' : 'Delivered'}` : ''}</Txt>
+						<Txt variant="caption" className="text-muted">{o.order.number} · {toManilaInput(o.order.received_at).slice(11)}{o.order.status !== 'open' ? ` · ${o.order.status === 'cancelled' ? 'Cancelled' : 'Delivered'}` : deliveredByField.has(o.order.id) ? ' · Delivered (Field)' : ''}</Txt>
 						<Txt className={o.order.status === 'cancelled' ? 'text-muted line-through' : ''}>
 							{o.lines.filter((l) => l.resolution !== 'removed').map((l) => `${l.qty}× ${names.get(l.menu_item_id) ?? '?'}`).join(', ')}
 						</Txt>

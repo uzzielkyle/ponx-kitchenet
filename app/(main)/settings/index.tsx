@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronRight, DatabaseBackup, KeyRound, LayoutGrid, Upload } from 'lucide-react-native';
+import { ResetPhone } from '@/ui/ResetPhone';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -92,6 +93,9 @@ export default function Settings() {
 			<Field label="Current PIN" value={pin.old} onChangeText={(old) => setPin({ ...pin, old })} keyboardType="number-pad" secureTextEntry maxLength={6} />
 			<Field label="New PIN" value={pin.next} onChangeText={(next) => setPin({ ...pin, next })} keyboardType="number-pad" secureTextEntry maxLength={6} />
 			<Button variant="secondary" icon={KeyRound} label="Change PIN" onPress={changePin} />
+
+			<SectionTitle>Erase phone</SectionTitle>
+			<ResetPhone warning="Erases every menu, order, bayad and photo on this phone. Make a backup first." />
 		</Screen>
 	);
 }

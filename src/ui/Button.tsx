@@ -22,7 +22,7 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, disabl
 	const field = useFieldMode();
 	const c = useColors();
 	const color = { primary: c['on-primary'], secondary: c.primary, tertiary: c.primary, destructive: c['danger-ink'] }[variant];
-	const h = small ? 40 : field ? 56 : 48;
+	const h = field ? 56 : small ? 40 : 48; // Field phone: 56px minimum target (branding §3)
 	return (
 		<Pressable
 			accessibilityRole="button"

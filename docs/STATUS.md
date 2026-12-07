@@ -56,3 +56,73 @@ Untested: all P3 screens and receipt rendering on Android.
 
 Known gaps:
 - The ledger recomputes from all rows on each change; fine for a family business's volume, would need indexing past tens of thousands of orders.
+
+## P4 — code done, UI not yet checked on Android
+Done:
+- `src/domain/sync`: the codec (HMAC-SHA256 with the per-phone pair key, deflate, XChaCha20-Poly1305 on LAN, base45 QR pages of up to 8, TCP length frames, Nearby text chunks) and the protocol (offer → answer → ack).
+- Ownership on Main:
+  - It accepts only the sender's own customers, walk-in orders, lines of those orders, payments and its own delivery marks.
+  - A line's parent order must already be accepted.
+  - Rows owned by another device are refused and reported.
+- Apply rules: idempotent upsert (newer seq wins), cursors move only over contiguous ranges, and every apply is one transaction.
+- Main → Field slice:
+  - categories, dishes without photos, customers;
+  - menus from yesterday on, with their items;
+  - this phone's allocations;
+  - its assigned online orders with all their lines;
+  - a scope list, so a reassigned order leaves the old phone;
+  - a per-customer balance snapshot.
+- Tests (in-memory, two to three devices):
+  - the full loop;
+  - re-sync is a no-op;
+  - double delivery;
+  - out-of-order batches and gap handling;
+  - lost answer and lost ack;
+  - rollback mid-apply;
+  - revoked, unknown and other-Main phones;
+  - ownership violations, including a forged parent order and a takeover attempt;
+  - reassignment;
+  - 10 sequential syncs.
+  - A **real TCP test** runs two instances over a localhost socket: an encrypted sync of about 500 KB, three rounds, and a wrong key is refused. There is also a QR page round trip.
+- Transports (`src/sync/transports`), all behind `SyncTransport`, with `.web.ts` stubs:
+  - LAN: react-native-tcp-socket on port 47800, gated by a session token from the QR.
+  - Nearby: expo-nearby-connections, P2P_STAR, base64 text chunks, runtime permissions. **UNVERIFIED ON DEVICE.**
+  - QR: a camera scanner; on web you paste the code instead.
+- Main screens:
+  - More → Field phones: add with a pairing QR, show the code again, remove or allow again.
+  - More → Sync: hosts Nearby and LAN together, shows the LAN QR and IP, runs the QR exchange, keeps a log.
+  - More → Audit, per Field phone and menu:
+    - sold vs allocated and unsold servings;
+    - walk-in sales and collections by method;
+    - delivery marks;
+    - new names, which you merge ("Same as …") or adopt ("New customer");
+    - Accept: sets `audited_at` on Main and writes `shift_closes`.
+  - The Orders list shows "Delivered (Field)" from delivery marks.
+- Field app (`app/(field)`, +2px type, 56px targets):
+  - Pair: scan, then set a PIN.
+  - Sell: allocation minus walk-ins, cart, Paid/Partial/Utang, method, reference.
+  - Deliver: assigned orders, amount to collect, Collect, Mark delivered.
+  - Menu: view only.
+  - Summary: servings and collections by method.
+  - Sync: Sync now tries Nearby, then the last LAN address; you can also scan or type a LAN address, or use QR.
+- Erase phone (PIN + confirm) on both roles, so a phone can be set up in another role.
+- Web and Android JS bundles both build (`expo export`).
+
+Untested:
+- Nothing in P4 has run on a phone or emulator.
+- Nearby has never run at all.
+- LAN has only run between two Node instances, not through react-native-tcp-socket.
+
+Known gaps / decisions:
+- Field "to collect" = Main's balance at the last sync minus this phone's payments that Main has not yet received. A payment made on Main after that sync is not seen until the next sync.
+- Anonymous walk-ins use a customer named "Walk-in" (payments need a customer). It is hidden from the audit's new-names list.
+- QR sync over 8 pages is refused with "use Nearby or LAN". A first sync with many customers may hit this.
+- The LAN token is fixed per Main install. Removing a phone is enforced by its pair key, not by the token.
+- If Main is erased, its Field phones must be erased and paired again (new Main id).
+
+## Two-emulator LAN test (instructions §6 P4 gate)
+1. Build the dev APK (`mise run build:apk`) and install it on two emulators (`emulator-5554` = Main, `emulator-5556` = Field).
+2. On Main: set up → More → Field phones → Add "Papa" → **Copy code text**. The emulator clipboard syncs through the host. On Field: Field phone → **Paste code instead** → paste → set a PIN.
+3. On Main: More → Sync (starts the server on 47800) → Copy code text under the LAN QR. On the host: `adb -s emulator-5554 forward tcp:47800 tcp:47800`.
+4. On Field: Sync → Sync over LAN → Address `10.0.2.2:47800` → Paste code instead → paste the LAN code. The typed address replaces the code's. Later syncs reuse it with "Sync now".
+5. Check that the menu and allocation appear on Field. Sell a walk-in. Sync again, then check Main's Bayad and Audit.

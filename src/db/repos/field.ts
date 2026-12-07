@@ -1,0 +1,103 @@
+import { and, desc, eq, gte, isNull, ne } from 'drizzle-orm';
+import { db } from '../client';
+import { allocations, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
+import { stampNew, formatNumber } from './stamp';
+import { getSetting, takeCounter } from './settings';
+import { findOrCreateCustomer } from './customers';
+import type { Method } from './payments';
+import { addDays, todayManila } from '../../domain/dates.ts';
+
+/** Field: menus it holds, newest first (only current ones are synced here). */
+export const fieldMenusQuery = () =>
+	db.select().from(menus).where(and(isNull(menus.deleted_at), gte(menus.delivery_date, addDays(todayManila(), -1)))).orderBy(desc(menus.delivery_date));
+
+/** Items of a menu with this phone's allocation. */
+export const fieldItemsQuery = (menuId: string, fieldId: string) =>
+	db.select({ id: menu_items.id, price: menu_items.price, name: dishes.name, is_best_seller: dishes.is_best_seller, alloc: allocations.qty })
+		.from(menu_items)
+		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
+		.leftJoin(allocations, and(eq(allocations.menu_item_id, menu_items.id), eq(allocations.field_id, fieldId), isNull(allocations.deleted_at)))
+		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at)))
+		.orderBy(menu_items.sort_order);
+
+/** This phone's own walk-in lines (sold servings). */
+export const soldLinesQuery = (fieldId: string) =>
+	db.select({ line: order_lines, order: orders }).from(order_lines)
+		.innerJoin(orders, eq(orders.id, order_lines.order_id))
+		.where(and(eq(orders.origin_device_id, fieldId), eq(orders.source, 'walkin'), ne(orders.status, 'cancelled'), isNull(order_lines.deleted_at)));
+
+export const myPaymentsQuery = (fieldId: string) =>
+	db.select({ payment: payments, customer: customers.name }).from(payments).leftJoin(customers, eq(customers.id, payments.customer_id))
+		.where(and(eq(payments.origin_device_id, fieldId), isNull(payments.deleted_at))).orderBy(desc(payments.paid_at));
+
+/** Main orders assigned here (read-only copies) with lines and customer. */
+export const deliveriesQuery = (mainId: string) =>
+	db.select({ order: orders, line: order_lines, customer: customers.name, item: dishes.name }).from(orders)
+		.leftJoin(order_lines, and(eq(order_lines.order_id, orders.id), isNull(order_lines.deleted_at)))
+		.leftJoin(menu_items, eq(menu_items.id, order_lines.menu_item_id))
+		.leftJoin(dishes, eq(dishes.id, menu_items.dish_id))
+		.leftJoin(customers, eq(customers.id, orders.customer_id))
+		.where(and(eq(orders.origin_device_id, mainId), eq(orders.source, 'online'), ne(orders.status, 'cancelled'), isNull(orders.deleted_at)))
+		.orderBy(orders.received_at);
+
+export const deliveryEventsQuery = () => db.select().from(delivery_events).where(isNull(delivery_events.deleted_at));
+
+export type PayMode = 'paid' | 'partial' | 'utang';
+export interface SaleInput {
+	menuId: string;
+	cart: { menuItemId: string; qty: number; price: number }[];
+	remaining: Record<string, number>;
+	name: string;
+	mode: PayMode;
+	method: Method;
+	paid: number; // centavos, for partial
+	reference: string;
+}
+
+/** Walk-in sale from this phone's allocation: order + lines (+ payment), one transaction. */
+export function recordSale(s: SaleInput): { orderId: string; number: string } {
+	const lines = s.cart.filter((c) => c.qty > 0);
+	if (!lines.length) throw new Error('Cart is empty');
+	for (const l of lines) if (l.qty > (s.remaining[l.menuItemId] ?? 0)) throw new Error('Not enough servings left');
+	const total = lines.reduce((t, l) => t + l.qty * l.price, 0);
+	const name = s.name.trim();
+	if (s.mode !== 'paid' && !name) throw new Error('Enter the customer name for partial or utang');
+	const paid = s.mode === 'paid' ? total : s.mode === 'partial' ? s.paid : 0;
+	if (s.mode === 'partial' && (!Number.isInteger(paid) || paid <= 0 || paid >= total)) throw new Error('Partial amount must be more than 0 and less than the total');
+	return db.transaction((tx) => {
+		const prefix = getSetting('device_prefix', tx) ?? 'F';
+		const fieldId = getSetting('device_id', tx) ?? '';
+		const customerId = findOrCreateCustomer(tx, name || 'Walk-in');
+		const o = stampNew(tx);
+		const number = formatNumber(prefix, takeCounter('next_order_no', tx));
+		const now = new Date().toISOString();
+		tx.insert(orders).values({ ...o, number, menu_id: s.menuId, customer_id: customerId, source: 'walkin', received_at: now, note: null, assigned_field_id: fieldId, status: 'delivered' }).run();
+		for (const l of lines) tx.insert(order_lines).values({ ...stampNew(tx), order_id: o.id, menu_item_id: l.menuItemId, qty: l.qty, unit_price: l.price, filled_qty: l.qty }).run();
+		if (paid > 0) {
+			tx.insert(payments).values({
+				...stampNew(tx), number: formatNumber(prefix, takeCounter('next_payment_no', tx)), customer_id: customerId, order_id: o.id,
+				amount: paid, method: s.method, reference: s.reference.trim() || null, paid_at: now,
+			}).run();
+		}
+		return { orderId: o.id, number };
+	});
+}
+
+export function markDelivered(orderId: string): void {
+	db.transaction((tx) => {
+		if (tx.select().from(delivery_events).where(eq(delivery_events.order_id, orderId)).get()) return;
+		tx.insert(delivery_events).values({ ...stampNew(tx), order_id: orderId, field_id: getSetting('device_id', tx) ?? '', kind: 'delivered', at: new Date().toISOString() }).run();
+	});
+}
+
+export function collect(customerId: string, orderId: string | null, amount: number, method: Method, reference: string): string {
+	if (!Number.isInteger(amount) || amount <= 0) throw new Error('Enter the amount collected');
+	return db.transaction((tx) => {
+		const s = stampNew(tx);
+		tx.insert(payments).values({
+			...s, number: formatNumber(getSetting('device_prefix', tx) ?? 'F', takeCounter('next_payment_no', tx)), customer_id: customerId,
+			order_id: orderId, amount, method, reference: reference.trim() || null, paid_at: new Date().toISOString(),
+		}).run();
+		return s.id;
+	});
+}

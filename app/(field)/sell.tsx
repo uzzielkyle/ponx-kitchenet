@@ -1,0 +1,76 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { ShoppingBag } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Screen } from '@/ui/Screen';
+import { Money, Txt } from '@/ui/Txt';
+import { Button } from '@/ui/Button';
+import { Card, Choices, EmptyState, Field, Segmented, Stepper } from '@/ui/bits';
+import { MenuPicker } from '@/ui/MenuPicker';
+import { NameField } from '@/ui/NameField';
+import { useField } from '@/ui/useField';
+import { useSnack } from '@/ui/snackbar';
+import { METHODS, type Method } from '@/db/repos/payments';
+import { recordSale, type PayMode } from '@/db/repos/field';
+import { parsePeso } from '@/domain/money.parse';
+import { peso } from '@/domain/money';
+import { notify } from '@/platform/dialog';
+
+export default function Sell() {
+	const { menus, menu, rows } = useField();
+	const show = useSnack((s) => s.show);
+	const [cart, setCart] = useState<Record<string, number>>({});
+	const [name, setName] = useState('');
+	const [mode, setMode] = useState<PayMode>('paid');
+	const [method, setMethod] = useState<Method>('cash');
+	const [paid, setPaid] = useState('');
+	const [ref, setRef] = useState('');
+	const total = rows.reduce((t, r) => t + (cart[r.id] ?? 0) * r.price, 0);
+
+	if (!menu) return <Screen title="Sell"><EmptyState icon={ShoppingBag} text="No menu yet. Sync with the Main phone to get today’s menu." action="Sync now" onAction={() => router.push('/(field)/sync')} /></Screen>;
+
+	const save = () => {
+		try {
+			const r = recordSale({
+				menuId: menu.id, name, mode, method, reference: ref,
+				paid: mode === 'partial' ? (parsePeso(paid) ?? 0) : 0,
+				cart: rows.map((x) => ({ menuItemId: x.id, qty: cart[x.id] ?? 0, price: x.price })),
+				remaining: Object.fromEntries(rows.map((x) => [x.id, x.left])),
+			});
+			show(`Sold ${r.number} · ${peso(total)}`);
+			setCart({}); setName(''); setMode('paid'); setPaid(''); setRef('');
+		} catch (e) { notify((e as Error).message); }
+	};
+
+	return (
+		<Screen title="Sell" footer={<Button label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />}>
+			<MenuPicker menus={menus} current={menu} />
+			{rows.length === 0 ? <Txt className="text-muted">Nothing allocated to this phone yet. Ask Main to set your servings, then sync.</Txt> : null}
+			{rows.map((r) => (
+				<Card key={r.id} className="gap-2">
+					<View className="flex-row justify-between items-start gap-2">
+						<Txt variant="heading" className="flex-1">{r.name}</Txt>
+						<Money>{peso(r.price)}</Money>
+					</View>
+					<View className="flex-row justify-between items-center">
+						<Txt className={r.left ? 'text-muted' : 'text-danger-ink'}>{r.left ? `${r.left} left of ${r.alloc}` : 'Sold out'}</Txt>
+						<Stepper label={r.name} value={cart[r.id] ?? 0} max={r.left} onChange={(v) => setCart({ ...cart, [r.id]: v })} />
+					</View>
+				</Card>
+			))}
+			{total ? (
+				<Card className="gap-3">
+					<Segmented value={mode} onChange={setMode} options={[{ value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partial' }, { value: 'utang', label: 'Utang' }]} />
+					<NameField value={name} onChange={setName} label={mode === 'paid' ? 'Customer name (optional)' : 'Customer name'} />
+					{mode === 'partial' ? <Field label="Amount paid" value={paid} onChangeText={setPaid} keyboardType="decimal-pad" placeholder="0.00" /> : null}
+					{mode !== 'utang' ? (
+						<>
+							<Choices value={method} onChange={setMethod} options={METHODS} />
+							{method !== 'cash' ? <Field label="Reference no. (optional)" value={ref} onChangeText={setRef} /> : null}
+						</>
+					) : null}
+				</Card>
+			) : null}
+		</Screen>
+	);
+}
