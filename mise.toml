@@ -1,0 +1,17 @@
+[tools]
+node = "22"
+java = "17"
+
+[tasks.test]
+description = "Domain unit tests (node:test)"
+run = 'node --experimental-strip-types --test "src/domain/**/*.test.ts"'
+
+[tasks.typecheck]
+run = "npx tsc --noEmit"
+
+[tasks.lint]
+run = "npx expo lint"
+
+[tasks."build:apk"]
+description = "Local EAS development build (APK)"
+run = "npx eas-cli build --profile development -p android --local"

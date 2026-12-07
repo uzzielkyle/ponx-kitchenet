@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildVariants, buildVariant, frameFor, type LayoutItem, type Aspect, type Page, type Rect } from './index.ts';
+
+const cats = [
+  { id: 'ulam', name: 'Ulam', order: 1, tier: 'main' as const },
+  { id: 'rice', name: 'Rice Meals', order: 2, tier: 'main' as const },
+  { id: 'dessert', name: 'Dessert', order: 3, tier: 'side' as const },
+  { id: 'drinks', name: 'Drinks', order: 4, tier: 'side' as const },
+];
+
+function menu(counts: number[], highlights = 0): LayoutItem[] {
+  const out: LayoutItem[] = [];
+  counts.forEach((n, ci) => {
+    for (let i = 0; i < n; i++) {
+      const c = cats[ci];
+      out.push({
+        id: `${c.id}-${i}`, name: `${c.name} ${i}`, price: 12000, categoryId: c.id, categoryName: c.name,
+        categoryOrder: c.order, tier: c.tier, isHighlight: ci === 0 && i < highlights,
+        isBestSeller: i === 1, showInCollage: true,
+      });
+    }
+  });
+  return out;
+}
+
+const inside = (r: Rect, b: Rect) => r.x >= b.x - 0.5 && r.y >= b.y - 0.5 && r.x + r.w <= b.x + b.w + 0.5 && r.y + r.h <= b.y + b.h + 0.5;
+const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+
+function check(pages: Page[], aspect: Aspect, expectedItems: number) {
+  const { body } = frameFor(aspect);
+  const rects: Rect[][] = pages.map((p) => [...p.highlights.map((t) => t.rect), ...p.sections.flatMap((s) => [s.heading, ...s.tiles.map((t) => t.rect)])]);
+  for (const rs of rects) {
+    for (const r of rs) assert.ok(inside(r, body), `out of bounds ${JSON.stringify(r)}`);
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) assert.ok(!overlap(rs[i], rs[j]), 'overlap');
+  }
+  const ids = pages.flatMap((p) => [...p.highlights, ...p.sections.flatMap((s) => s.tiles)].map((t) => t.item.id));
+  assert.equal(new Set(ids).size, ids.length, 'duplicate item');
+  assert.equal(ids.length, expectedItems, 'missing items');
+  for (const p of pages) for (const s of p.sections) for (const t of s.tiles) assert.ok(t.rect.w >= 150, 'tile too small');
+}
+
+for (const aspect of ['1:1', '3:4'] as const) {
+  for (const [counts, hl] of [[[1], 0], [[3], 1], [[4, 2], 2], [[6, 4, 3, 2], 3], [[6, 4, 3, 2], 0], [[12, 8, 6, 6], 2], [[20], 1]] as [number[], number][]) {
+    test(`${aspect} ${counts.join('/')} hl=${hl}`, () => {
+      const items = menu(counts, hl);
+      for (const v of buildVariants(items, aspect)) check(v.pages, aspect, items.length);
+    });
+  }
+}
+
+test('highlights only on page 1, capped at 3', () => {
+  const v = buildVariant(menu([8, 6, 4, 4], 5), '3:4', 'compact');
+  assert.ok(v.pages[0].highlights.length <= 3);
+  for (const p of v.pages.slice(1)) assert.equal(p.highlights.length, 0);
+});
+
+test('sections are not split when they fit', () => {
+  const v = buildVariant(menu([6, 4, 3, 2], 2), '1:1', 'compact');
+  const titles = v.pages.flatMap((p) => p.sections.map((s) => s.title));
+  assert.ok(!titles.some((t) => t.includes('CONT.')));
+});
+
+test('roomy never uses fewer pages than compact', () => {
+  const items = menu([6, 4, 3, 2], 2);
+  assert.ok(buildVariant(items, '1:1', 'roomy').pages.length >= buildVariant(items, '1:1', 'compact').pages.length);
+});
+
+test('report page counts', () => {
+  for (const aspect of ['1:1', '3:4'] as const) {
+    for (const v of buildVariants(menu([6, 4, 3, 2], 2), aspect)) {
+      console.log(aspect, v.id, v.pages.map((p) => p.sections.map((s) => `${s.title}:${s.tiles.length}@${Math.round(s.tiles[0].rect.w)}`).join(' | ')));
+    }
+  }
+});

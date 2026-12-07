@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KitcheNet build plan</title>
+<meta name="claude:search" content="A build plan and design document for an offline Android app for a small food-delivery business, built with Expo and React Native. It shows the phase route from scaffold to sync, the decisions still open, the stack, the sync design and the test plan. White page with purple accents, like a kitchen prep sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design doc read by the person building and running the app
+   IDEA the kitchen prep sheet: stations in order, each with a gate before the next
+   PICTURE the phase route P0 to P4 as stations, plus the Main-hub topology
+   COLOUR white ground, ink #1C1A1F, brand purple #7C3AED, tint #F3EEFE, warning amber for open items
+   TYPE Plus Jakarta Sans (the brand face) throughout
+   LAYOUT title + ask across the top, route full width beneath; phone stacks the stations */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121014);--surf:light-dark(#FAFAFA,#1C1A1F);--line:light-dark(#E7E5EA,#34303A);--ink:light-dark(#1C1A1F,#F4F2F7);--mut:light-dark(#6B6672,#A19BAA);--pri:light-dark(#7C3AED,#A78BFA);--tint:light-dark(#F3EEFE,#2A1F47);--warn:light-dark(#B45309,#FBBF24);--wtint:light-dark(#FEF3E2,#3A2A10);--ok:light-dark(#15803D,#4ADE80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;font-weight:700}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 12px;font-weight:700}
+h3{font-size:17px;margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:62ch}
+.mut{color:var(--mut)}
+.top{background:var(--tint)}
+.ask{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.c-ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.c-warn{background:var(--wtint);color:var(--warn)}
+.c-pri{background:var(--bg);color:var(--pri)}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:28px;position:relative}
+.st{position:relative;padding:0 14px 0 0}
+.st .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--bg);border:3px solid var(--pri);color:var(--pri);position:relative;z-index:1}
+.st.skip .dot{border-style:dashed;border-color:var(--warn);color:var(--warn)}
+.st.now .dot{background:var(--pri);color:#fff}
+.st::before{content:"";position:absolute;left:44px;right:0;top:20px;height:3px;background:var(--pri);opacity:.35}
+.st:last-child::before{display:none}
+.st .card{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:14px;height:calc(100% - 58px)}
+.st .gate{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px;color:var(--mut)}
+.st .gate b{color:var(--ink);font-weight:600}
+ul{margin:0;padding-left:18px}
+li{margin:2px 0}
+.st li{font-size:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--mut);padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:var(--tint);padding:1px 5px;border-radius:6px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:14px;margin:0}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+.toc{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:15px;font-weight:600;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.toc a{color:var(--pri);text-decoration:none;flex:none}
+.toc a:hover,.toc a:focus-visible{text-decoration:underline}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;paint-order:stroke;stroke:var(--surf);stroke-width:4px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.copy{float:right;font:600 14px "Plus Jakarta Sans",sans-serif;color:var(--pri);background:var(--tint);border:0;border-radius:12px;min-height:36px;padding:0 14px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+@media(min-width:900px){.toc{position:sticky;top:0;z-index:2}}
+@media(max-width:900px){.route{grid-template-columns:minmax(0,1fr);gap:14px}.st{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:0}.st::before{left:20px;top:44px;bottom:-14px;right:auto;width:3px;height:auto}.st .card{margin-top:0;height:auto}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-weight:500}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.st.now .dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--pri) 18%,transparent)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+ <div class="wrap">
+  <h1>Ponx's KitcheNet: build plan, scaffold to sync</h1>
+  <p class="lede">The scaffold is underway on Expo SDK 58. P1 to P4 come next, in order, and each phase must pass its tests before the next starts. P1 to P3 can start now. <b>P4 needs four answers about the data model and sync first</b> (see the decisions below).</p>
+  <div class="ask">
+   <span class="chip c-ok">✓ mise: node 22, java 17</span>
+   <span class="chip c-pri">Now: scaffold</span>
+   <span class="chip c-warn">4 decisions open, needed by P4</span>
+   <span class="chip c-warn">P0 skipped: Nearby unverified on device</span>
+  </div>
+
+  <div class="route" aria-label="Phase route">
+   <div class="st skip"><div class="dot">P0</div><div class="card"><h3>Nearby spike</h3><ul><li>Skipped by request</li><li>Nearby transport written to the <code>SyncTransport</code> interface</li><li>Marked <b>UNVERIFIED ON DEVICE</b></li></ul><div class="gate"><b>Gate:</b> 2 real phones: discovery, 500 KB, reconnect, 10 syncs</div></div></div>
+   <div class="st now"><div class="dot">P1</div><div class="card"><h3>Menu publishing</h3><ul><li>Setup, theme, DB and migrations</li><li>Glossary, menu builder</li><li>Skia collage and Taglish caption</li><li>Backup and restore zip</li></ul><div class="gate"><b>Gate:</b> 10-item menu → PNGs and caption in under 3 min</div></div></div>
+   <div class="st"><div class="dot">P2</div><div class="card"><h3>Orders and capacity</h3><ul><li>Customers, autocomplete</li><li>Demand view, cooked count</li><li>FCFS allocation (pure)</li><li>Kulang queue</li></ul><div class="gate"><b>Gate:</b> 30 orders, 8 items, shortfall resolves FCFS</div></div></div>
+   <div class="st"><div class="dot">P3</div><div class="card"><h3>Bayad and utang</h3><ul><li>Payments, FIFO apply</li><li>Ledger, credit, merge</li><li>Order Slip and Acknowledgment Receipt PNGs</li></ul><div class="gate"><b>Gate:</b> balances right across 3 menus</div></div></div>
+   <div class="st"><div class="dot">P4</div><div class="card"><h3>Field phones and sync</h3><ul><li>Roles, QR pairing</li><li>LAN, QR and Nearby transports</li><li>Field app: Sell, Deliveries, Sync</li><li>Audit and shift close</li></ul><div class="gate"><b>Gate:</b> 2 Field phones full loop; re-sync is a no-op</div></div></div>
+  </div>
+ </div>
+</header>
+
+<nav class="toc scroll" aria-label="Sections">
+ <a href="#decisions">Decisions</a><a href="#stack">Stack</a><a href="#arch">Architecture</a><a href="#sync">Sync</a><a href="#tests">Tests</a><a href="#web">Web preview</a><a href="#device">Real-device list</a>
+</nav>
+
+<section class="band" id="decisions">
+ <div class="wrap">
+  <h2>Four sync rules need a table that §3 doesn't have</h2>
+  <p>Section 4 of the instructions depends on rows that the section 3 data model doesn't define. These are data-model and sync decisions, so they are yours to make. The defaults below are what I'll build if you agree. None of them blocks P1 to P3.</p>
+  <div class="scroll">
+  <table class="stack">
+   <thead><tr><th>Gap</th><th>Proposed default</th><th>Why</th></tr></thead>
+   <tbody>
+    <tr><td>Delivery marks</td><td>New Field-owned table <code>delivery_events(id, order_id, field_id, kind 'delivered', at)</code> with sync columns. An order shows as delivered if any event exists.</td><td>§4 names <code>delivery_events</code>, but §3 doesn't define it. The Field phone can't edit Main's orders.</td></tr>
+    <tr><td>Main corrections</td><td>New Main-owned table <code>corrections(id, target_table, target_id, kind 'void'|'adjust'|'merge', amount NULL, into_id NULL, reason)</code>. Balances and reports apply it.</td><td>§4 says to write void or adjust rows, but §3 has no table for them. Using <code>merge</code> also covers merging Field-proposed names without editing Field rows.</td></tr>
+    <tr><td><code>audited_at</code> on Field rows</td><td>A Main-local column, never sent in a sync. Main sets it at Accept; the Field phone never sees it.</td><td>Otherwise Main would be editing Field-owned rows, which breaks the ownership rule.</td></tr>
+    <tr><td><code>shift_closes</code></td><td>Main-owned. Main computes the summary from rows it has synced, then writes the row at Accept. The Field phone only shows its local Summary.</td><td>This keeps one writer per row. The Field phone's own numbers can still be compared against Main's in the audit view.</td></tr>
+   </tbody>
+  </table>
+  </div>
+  <p class="mut" style="margin-top:12px">Also needed: a per-device <code>seq</code> counter (settings key <code>next_seq</code>), bumped in the same transaction as each syncable write. It is implied by §2 and changes no visible schema.</p>
+ </div>
+</section>
+
+<section class="band" id="stack" style="background:var(--surf)">
+ <div class="wrap cols">
+  <div>
+   <h2>Stack as installed, with three deviations</h2>
+   <div class="scroll"><table>
+    <thead><tr><th>Piece</th><th>Version</th></tr></thead>
+    <tbody>
+     <tr><td>Expo / RN / React</td><td class="num">SDK 58.1 · 0.88.1 · 19.3</td></tr>
+     <tr><td>Expo Router</td><td class="num">58.0 (typed routes)</td></tr>
+     <tr><td>Skia</td><td class="num">2.14.0</td></tr>
+     <tr><td>expo-sqlite + drizzle</td><td class="num">58.0 · 0.45</td></tr>
+     <tr><td>expo-nearby-connections</td><td class="num">1.1.1 (+ nitro-modules peer)</td></tr>
+     <tr><td>NativeWind</td><td class="num">4.2.7 + Tailwind 3.4</td></tr>
+     <tr><td>TypeScript</td><td class="num">6.0, strict</td></tr>
+    </tbody>
+   </table></div>
+  </div>
+  <div class="panel">
+   <h3>Deviations from §1</h3>
+   <ul>
+    <li><b>npm, not pnpm:</b> React Native needs a hoisted <code>node_modules</code>, and npm comes with mise's node 22.</li>
+    <li><b>NativeWind 4, not 5:</b> v5 is still a release candidate.</li>
+    <li><b>Added by the brand spec:</b> <code>@expo-google-fonts/plus-jakarta-sans</code>, <code>lucide-react-native</code>.</li>
+    <li><b>Jest:</b> installed as listed, but domain tests run on <code>node:test</code>, as the working rules say.</li>
+   </ul>
+   <h3 style="margin-top:16px">mise tasks</h3>
+   <pre><code>mise run test        # node:test over src/domain
+mise run typecheck   # tsc --noEmit
+mise run lint        # expo lint
+mise run build:apk   # eas build --profile development -p android --local</code></pre>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="arch">
+ <div class="wrap cols">
+  <div>
+   <h2>Pure logic in the domain, SQL only in repos</h2>
+   <p>Each layer only imports from the layer below it. The domain has no React and no DB imports, so <code>node --experimental-strip-types</code> runs it directly.</p>
+   <ul>
+    <li><code>app/(main)/…</code>: glossary, menu, orders, kulang, bayad, utang, field phones, sync, audit, settings</li>
+    <li><code>app/(field)/…</code>: sell, deliveries, menu, summary, sync. Main routes are never mounted.</li>
+    <li><code>src/db/repos</code>: the only place SQL runs. Syncable writes stamp <code>id</code> (UUIDv7), <code>origin_device_id</code>, <code>seq</code>.</li>
+    <li><code>src/domain/{layout,capacity,ledger,caption,sync}</code>: pure functions, each with tests</li>
+    <li><code>src/theme/tokens.ts</code>: one source for NativeWind and the Skia renderers. Generated images are always light.</li>
+    <li><code>src/sync/transports/</code>: <code>nearby</code>, <code>lan</code>, <code>qr</code>, each with a <code>.web.ts</code> stub</li>
+   </ul>
+  </div>
+  <div class="panel">
+   <h3>Money and numbering</h3>
+   <ul>
+    <li>Money is integer centavos everywhere. <code>peso()</code> formats it only at display time.</li>
+    <li>Balance = Σ filled qty × price − Σ payments ± corrections. It is computed, never stored.</li>
+    <li>Order and receipt numbers are per device: <code>M-000123</code>, <code>F1-000045</code>.</li>
+    <li>FCFS sorts by <code>(received_at, id)</code>. Re-running keeps resolutions she already made.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="sync" style="background:var(--surf)">
+ <div class="wrap cols">
+  <div>
+   <h2>One protocol, three transports, Main as the hub</h2>
+   <ol style="padding-left:20px;margin:0">
+    <li>Handshake <code>{device_id, role, main_id, last_seq_received_from_you}</code>, signed with HMAC-SHA256 using <code>pair_key</code>. Unknown or revoked devices are rejected.</li>
+    <li>A batch is <code>{from, seq_range, rows[], hmac}</code>, compressed with fflate. On LAN it is also sealed with XChaCha20-Poly1305.</li>
+    <li>The receiver upserts by <code>id</code>, drops rows that break ownership, then acks. Cursors move only on ack.</li>
+    <li>Main sends a filtered slice: menus without photos, prices, this phone's allocations, its deliveries with balance snapshots, and the customer names.</li>
+   </ol>
+   <p style="margin-top:12px">Fallback order on the Sync screen: Nearby → LAN → QR. QR pages are compressed, then base45, up to 8 codes.</p>
+  </div>
+  <div class="fig panel" style="padding:0"><svg id="topo" role="img" aria-label="Main phone as hub linked to two Field phones over Nearby, LAN and QR"></svg></div>
+ </div>
+</section>
+
+<section class="band" id="tests">
+ <div class="wrap cols">
+  <div>
+   <h2>Tests that gate each phase</h2>
+   <ul>
+    <li><b>Layout:</b> already passing; kept unchanged</li>
+    <li><b>Capacity:</b> FCFS by received_at, allocations reduce online capacity, kept resolutions, kulang ranking</li>
+    <li><b>Ledger:</b> partial, utang across days, advance credit, FIFO apply, corrections</li>
+    <li><b>Caption:</b> template fill, highlights line, captions per page</li>
+    <li><b>Sync:</b> double delivery, out-of-order batches, interrupted transfer (no ack means it is resent), revoked device, ownership violations, bad HMAC, re-sync is a no-op</li>
+    <li><b>Theme:</b> text contrast ≥ 4.5:1 across the token table, in both modes</li>
+   </ul>
+  </div>
+  <div>
+   <h3>Two-emulator LAN test</h3>
+   <p>Emulators can't reach each other directly, so the Main emulator's TCP port is forwarded through the host.</p>
+   <button class="copy" id="cp" type="button">Copy</button>
+   <pre id="lan"><code>emulator -avd main  &amp;   # emulator-5554
+emulator -avd field &amp;   # emulator-5556
+adb -s emulator-5554 forward tcp:47800 tcp:47800
+# Main: Sync → Start LAN host (port 47800)
+# Field: Sync → LAN → manual host 10.0.2.2:47800
+mise run test -- --test-name-pattern lan-loopback   # same flow in node</code></pre>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="web" style="background:var(--surf)">
+ <div class="wrap cols">
+  <div>
+   <h2>expo start --web previews the UI</h2>
+   <p>Native-only modules get a <code>.web.ts</code> twin that throws a clear "not on web" error or falls back to something that works on web. Screens import the plain module path, and Metro picks the right file.</p>
+  </div>
+  <div class="scroll"><table>
+   <thead><tr><th>Module</th><th>On web</th></tr></thead>
+   <tbody>
+    <tr><td>expo-nearby-connections</td><td>stub: unavailable</td></tr>
+    <tr><td>react-native-tcp-socket</td><td>stub: unavailable</td></tr>
+    <tr><td>react-native-zip-archive</td><td>fflate zip in memory</td></tr>
+    <tr><td>expo-camera scanner</td><td>stub: paste QR text</td></tr>
+    <tr><td>expo-sharing</td><td>download the file</td></tr>
+    <tr><td>Skia</td><td>CanvasKit wasm via <code>LoadSkiaWeb</code></td></tr>
+    <tr><td>expo-sqlite</td><td>wasm; Metro sends COOP/COEP headers</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band" id="device">
+ <div class="wrap">
+  <h2>Needs a real phone before release</h2>
+  <ul style="columns:2 280px;column-gap:32px">
+   <li>Nearby: discovery, 500 KB payload, reconnect, 10 syncs (the P0 gate)</li>
+   <li>Nearby permissions and radio walkthrough on Android 12+ and 11 or lower</li>
+   <li>Hotspot LAN between two phones (the emulator forward only stands in for it)</li>
+   <li>QR scanning in kitchen light, 8-code sequences</li>
+   <li>Collage render under 2 s per page on a phone with 2 to 3 GB RAM</li>
+   <li>Share sheet to Messenger and Facebook; 3:4 crop to 4:5</li>
+   <li>Backup to Google Drive, restore on a fresh phone, Field phones still paired</li>
+   <li>Airplane mode for the whole loop</li>
+  </ul>
+  <p class="mut" style="margin-top:16px">Living plan. Phase status goes into <code>docs/STATUS.md</code> after each phase's commit.</p>
+ </div>
+</section>
+
+<script>
+{
+const s=document.getElementById('topo');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#7C3AED';
+const draw=()=>{
+ const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+ const mx=W/2,my=H*0.3,r=Math.min(W,H)*0.11;
+ const fs=[[W*0.22,H*0.78,'Field 1'],[W*0.78,H*0.78,'Field 2']];
+ const small=W<420;
+ const lines=fs.map(([x,y])=>`<line x1="${mx}" y1="${my}" x2="${x}" y2="${y}" stroke="var(--pri)" stroke-width="3" stroke-dasharray="${small?'':'8 6'}"/>`).join('');
+ const lbl=fs.map(([x,y],i)=>{const lx=(mx+x)/2+(i?14:-14),ly=(my+y)/2;return `<text x="${lx}" y="${ly}" font-size="13" fill="var(--mut)" text-anchor="${i?'start':'end'}">${small?'P2P':'Nearby · LAN · QR'}</text>`}).join('');
+ const field=fs.map(([x,y,n])=>`<rect x="${x-r*0.55}" y="${y-r*0.95}" width="${r*1.1}" height="${r*1.9}" rx="10" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/><text x="${x}" y="${y+5}" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink)">${n}</text><text x="${x}" y="${y+r*0.95+20}" font-size="13" text-anchor="middle" fill="var(--mut)">Sell · Deliver</text>`).join('');
+ const main=`<rect x="${mx-r*0.7}" y="${my-r*1.15}" width="${r*1.4}" height="${r*2.3}" rx="12" fill="var(--pri)"/><text x="${mx}" y="${my+5}" font-size="15" font-weight="700" text-anchor="middle" fill="#fff" style="stroke:none">Main</text><text x="${mx+r*0.7+10}" y="${my-r*0.6}" font-size="13" fill="var(--mut)">${small?'Source':'Source of truth'}</text>`;
+ s.innerHTML=lines+lbl+field+main;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+document.getElementById('cp').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(document.getElementById('lan').innerText);e.target.textContent='Copied'}catch{e.target.textContent='Select and copy'}});
+}
+</script>
+</body>
+</html>
