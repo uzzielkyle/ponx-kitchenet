@@ -5,6 +5,9 @@ import { palette, radius, fonts } from './src/theme/tokens.ts';
 const colors = Object.fromEntries(Object.keys(palette.light).map((k) => [k, `var(--${k})`]));
 
 export default {
+	// Theme follows the system via CSS vars in app/_layout.tsx, not dark: variants. 'media' makes NativeWind's web runtime throw
+	// "Cannot manually set color scheme" when its stylesheet loads late (dev server).
+	darkMode: 'class',
 	content: ['./app/**/*.{ts,tsx}', './src/**/*.{ts,tsx}'],
 	presets: [require('nativewind/preset')],
 	theme: {

@@ -15,3 +15,7 @@ run = "npx expo lint"
 [tasks."build:apk"]
 description = "Local EAS development build (APK)"
 run = "npx eas-cli build --profile development -p android --local"
+
+[tasks.web]
+description = "Web preview with working SQLite (adds COOP/COEP headers) on http://localhost:8099"
+run = "node scripts/web-dev.mjs"

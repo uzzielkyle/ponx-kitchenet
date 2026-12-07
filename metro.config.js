@@ -4,10 +4,17 @@ const { withNativeWind } = require('nativewind/metro');
 const config = getDefaultConfig(__dirname);
 config.resolver.sourceExts.push('sql'); // drizzle migrations
 config.resolver.assetExts.push('wasm'); // expo-sqlite web
-// expo-sqlite web needs SharedArrayBuffer → cross-origin isolation
-config.server.enhanceMiddleware = (mw) => (req, res, next) => {
-  res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  mw(req, res, next);
+
+const final = withNativeWind(config, { input: './global.css', configPath: './tailwind.config.ts' });
+
+// Headers for bundles; the HTML page gets them from scripts/web-dev.mjs (`mise run web`). Wrapped after withNativeWind.
+const inner = final.server.enhanceMiddleware;
+final.server.enhanceMiddleware = (mw, server) => {
+  const next = inner ? inner(mw, server) : mw;
+  return (req, res, cont) => {
+    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    return next(req, res, cont);
+  };
 };
-module.exports = withNativeWind(config, { input: './global.css', configPath: './tailwind.config.ts' });
+module.exports = final;

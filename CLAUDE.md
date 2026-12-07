@@ -17,7 +17,7 @@ Offline-only Android app (Expo SDK 58, Expo Router, TS strict). Spec: `docs/cont
 - `mise run test` — domain tests (`node --experimental-strip-types --test "src/domain/**/*.test.ts"`)
 - `mise run typecheck` · `mise run lint`
 - `mise run build:apk` — local EAS development APK
-- `npx expo start --web` — UI preview; `npx expo start --dev-client` — on emulator/device
+- `mise run web` — UI preview at http://localhost:8099 (proxy adds the COOP/COEP headers SQLite needs; plain `expo start --web` cannot open the DB); `npx expo start --dev-client` — on emulator/device
 - `npx drizzle-kit generate` — new migration after editing `src/db/schema.ts`
 
 ## Phases
