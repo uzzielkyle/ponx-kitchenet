@@ -72,10 +72,10 @@ function drawHeader(c: SkCanvas, page: Page, info: CollageInfo, logo: SkImage | 
 		drawContain(c, logo, x, hd.y + (hd.h - ls) / 2, ls, ls);
 		x += ls + 20;
 	}
-	// Left block: business name (serif) + tagline (serif italic). Right block: title + page n/N.
+	// Left block: business name (serif) + tagline (serif). Right block: title + page n/N.
 	const leftW = (hd.x + hd.w - x) * 0.5;
 	const nameF = fit(tf.serif, info.business, 42, 24, leftW);
-	const tagF = info.tagline ? fit(tf.serifItalic, info.tagline, 24, 16, leftW) : null;
+	const tagF = info.tagline ? fit(tf.serifRegular, info.tagline, 24, 16, leftW) : null;
 	const blockH = nameF.getSize() + (tagF ? tagF.getSize() * 1.4 : 0);
 	const top = hd.y + (hd.h - blockH) / 2;
 	c.drawText(info.business, x, top + nameF.getSize() * 0.85, paint(C.text), nameF);

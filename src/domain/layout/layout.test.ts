@@ -70,9 +70,16 @@ test('page 1 hero band spans the full width above every section', () => {
   }
 });
 
-test('section titles keep their category casing', () => {
-  const v = buildVariant(menu([2, 2], 0), '1:1', 'compact');
-  assert.deepEqual(v.pages[0].sections.map((s) => s.title), ['Ulam', 'Rice Meals']);
+test('section titles keep their category casing; neighbouring side sections share a block', () => {
+  const v = buildVariant(menu([2, 2, 1, 1], 0), '1:1', 'compact');
+  assert.deepEqual(v.pages.flatMap((p) => p.sections.map((s) => s.title)), ['Ulam', 'Rice Meals', 'Dessert · Drinks']);
+});
+
+test('a small menu with highlights fits one post (hero shrinks if needed)', () => {
+  for (const aspect of ['1:1', '3:4'] as const) {
+    const v = buildVariant(menu([3, 0, 1, 1], 2), aspect, 'compact');
+    assert.equal(v.pages.length, 1, aspect);
+  }
 });
 
 test('sections are not split when they fit', () => {

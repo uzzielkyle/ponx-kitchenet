@@ -9,7 +9,7 @@ const FONT_FILES = {
 	700: require('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf'),
 	// Collage titles and section names (decided 2026-12-08): warm serif.
 	serif: require('@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.ttf'),
-	serifItalic: require('@expo-google-fonts/fraunces/400Regular_Italic/Fraunces_400Regular_Italic.ttf'),
+	serifRegular: require('@expo-google-fonts/fraunces/400Regular/Fraunces_400Regular.ttf'),
 } as const;
 export type Weight = keyof typeof FONT_FILES;
 

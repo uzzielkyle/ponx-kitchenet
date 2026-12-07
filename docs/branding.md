@@ -20,6 +20,7 @@ Personality: **homey + premium**. Warm, calm, uncluttered. Purple is reserved fo
 - Main-phone scale (px / line-height / weight): Display 28/34/700 · Title 22/28/700 · Heading 18/24/600 · Body 16/24/400 · Label 14/20/500 · Caption 12/16/500.
 - Field phone: base 18, everything scaled +2px; minimum touch target 56px.
 - Prices: tabular numbers (`fontVariant: ['tabular-nums']`), SemiBold.
+- Collage and receipt titles only: **Fraunces** serif (700 for names/titles/sections, 400 for the tagline), via `@expo-google-fonts/fraunces` (owner decision 2026-12-08). App screens stay Plus Jakarta Sans.
 
 ## 4. Color (follows system light/dark)
 
@@ -58,13 +59,15 @@ Personality: **homey + premium**. Warm, calm, uncluttered. Purple is reserved fo
 - Icons: `lucide-react-native`, 1.75 stroke, 24px (28 Field). Best seller = filled star in warning color.
 - Empty states: muted line icon + one sentence naming the next action + primary button.
 
-## 7. Collage & receipts (clean)
-- White background, text #1C1A1F, purple only for: section heading underline (3px, 40px wide), price pills, ★, page indicator.
-- Header: horizontal logo lockup left; "Menu for {weekday}, {date}" right (Title, 700); page "n/N" muted.
-- Section headings: uppercase, 700, letter-spacing 1.5px.
-- Tiles: photo radius 24, name 600 two-line max with ellipsis, price pill below. Placeholder photo: primary-tint with the chef-hat mark in purple at 30% opacity.
-- Footer: muted caption — page name · contact. (No order cutoff — owner decision 2026-12-08.)
-- Receipts: stacked lockup top, "Order Slip" / "Acknowledgment Receipt" title, tabular amounts right-aligned, footer "Not an official receipt. Salamat po! 💜".
+## 7. Collage & receipts (food-first, owner decision 2026-12-08)
+- White background, text #1C1A1F; purple for price tags, ★ badges and the title.
+- Header: the business's uploaded logo (Settings → Collage) + business name (Fraunces 700) + tagline (Fraunces 400) left; title right ("Menu for {weekday}, {date}" by default; editable in Settings, per post on Preview); page "n / N" muted. Without a logo the name stands alone.
+- Page 1: full-width hero band with 1–3 highlighted dishes, name over a dark fade on the photo, price tag bottom-right. The band shrinks (42% → 22% of the body) only when that keeps the menu to fewer posts.
+- Section headings: category name as written, Fraunces 700, thin gray rule to the right. Neighbouring side sections share one block ("Dessert · Drinks").
+- Tiles: photo radius 20, price tag on the photo, name 600 below. A dish without a photo becomes a tint card with its name in Fraunces (no placeholder art).
+- Footer: editable, default "{page} · {contact}"; separators around empty parts are dropped.
+- Receipts: business logo (if any) + business name in Fraunces, then "Order Slip" / "Acknowledgment Receipt", tabular amounts right-aligned, footer "Not an official receipt. Salamat po! 💜".
+- App screens: the Menu tab header shows the logo + business name once a logo is uploaded; the KitcheNet wordmark until then.
 
 ## 8. Voice
 - Simple English + familiar Taglish terms (Utang, Kulang, Bayad, Salamat po). Polite ("po") in customer-facing text, plain in UI labels.

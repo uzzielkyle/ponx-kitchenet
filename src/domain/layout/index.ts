@@ -57,8 +57,8 @@ export function labelHeight(tileW: number): number {
 	return Math.max(52, Math.round(tileW * 0.24));
 }
 
-/** Share of the body height the page-1 hero band takes. */
-export const HERO_SHARE: Record<Aspect, number> = { '1:1': 0.42, '3:4': 0.4 };
+/** Hero band heights tried, as a share of the body (largest first): compact takes the largest that keeps posts fewest. */
+export const HERO_SHARES = [0.42, 0.34, 0.26, 0.22] as const;
 
 interface Frame { W: number; H: number; header: Rect; footer: Rect; body: Rect }
 
@@ -98,9 +98,17 @@ function buildSections(items: LayoutItem[], exclude: Set<string>): Section[] {
 		}
 		s.items.push(it);
 	}
-	return [...map.values()]
+	const sorted = [...map.values()]
 		.sort((a, b) => a.order - b.order)
 		.map(({ title, tier, items }) => ({ title, tier, items: items.sort(byName) }));
+	// Neighbouring side sections share one block ("Dessert · Drinks"), so small sections don't each take a row.
+	const out: Section[] = [];
+	for (const sec of sorted) {
+		const prev = out[out.length - 1];
+		if (prev && prev.tier === 'side' && sec.tier === 'side') out[out.length - 1] = { title: `${prev.title} · ${sec.title}`, tier: 'side', items: [...prev.items, ...sec.items] };
+		else out.push(sec);
+	}
+	return out;
 }
 
 // ---------- fitting one page ----------
@@ -118,6 +126,9 @@ function colOptions(tier: Tier, panelW: number): { cols: number; tileW: number }
 		if (tileW < MIN_TILE) break;
 		out.push({ cols, tileW });
 	}
+	// Whole-column steps stop above MIN_TILE (e.g. 181px); last resort: exactly MIN_TILE, row centered.
+	const last = out[out.length - 1];
+	if (!last || last.tileW > MIN_TILE + 1) out.push({ cols: Math.max(1, Math.floor((panelW + g) / (MIN_TILE + g))), tileW: MIN_TILE });
 	return out;
 }
 
@@ -254,18 +265,20 @@ function placeSections(page: Plan['pages'][number]): SectionBlock[] {
 export function buildVariant(items: LayoutItem[], aspect: Aspect, id: VariantId): Variant {
 	const f = frameFor(aspect);
 	const highlights = pickHighlights(items);
-	const bandH = Math.round(f.body.h * HERO_SHARE[aspect]);
-	const band = { x: f.body.x, y: f.body.y, w: f.body.w, h: bandH };
-	const gap = CANVAS.gutter * 1.5;
-	const firstPanel = highlights.length
-		? { x: f.body.x, y: f.body.y + bandH + gap, w: f.body.w, h: f.body.h - bandH - gap }
-		: f.body;
-
-	const sections = splitOversized(buildSections(items, new Set(highlights.map((h) => h.id))), firstPanel);
 	const pageWeight = id === 'compact' ? 1e6 : 3;
-	const plan = sections.length
-		? paginate(sections, firstPanel, f.body, pageWeight)
-		: { pages: [] as Plan['pages'] };
+	// Roomy keeps the biggest hero; compact may shrink it when that saves a post.
+	const shares = highlights.length ? (id === 'roomy' ? [HERO_SHARES[0]] : [...HERO_SHARES]) : [0];
+	let best: { band: Rect; plan: Plan } | null = null;
+	for (const share of shares) {
+		const bandH = Math.round(f.body.h * share);
+		const band = { x: f.body.x, y: f.body.y, w: f.body.w, h: bandH };
+		const gap = CANVAS.gutter * 1.5;
+		const firstPanel = highlights.length ? { x: f.body.x, y: f.body.y + bandH + gap, w: f.body.w, h: f.body.h - bandH - gap } : f.body;
+		const sections = splitOversized(buildSections(items, new Set(highlights.map((h) => h.id))), firstPanel);
+		const plan = sections.length ? paginate(sections, firstPanel, f.body, pageWeight) : { pages: [] as Plan['pages'] };
+		if (!best || plan.pages.length < best.plan.pages.length) best = { band, plan };
+	}
+	const { band, plan } = best!;
 
 	const total = Math.max(1, plan.pages.length);
 	const pages: Page[] = plan.pages.map((p, index) => ({

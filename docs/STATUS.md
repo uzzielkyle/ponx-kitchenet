@@ -153,3 +153,11 @@ Known gaps / decisions:
 - Customers have an optional address and phone (migration `0001_customer_contact`). They are edited on the customer screen by the owning phone. Field delivery cards show the address and a Call button.
 - QR is the main sync on both phones. Nearby and LAN are under "Other ways"; Main only starts them (and asks for permissions) when chosen.
 - Demo data is in dev builds only.
+
+## Collage, logo, editable texts (2026-12-08) — done, checked in the web preview
+- Settings → Collage: upload/change/remove logo (PNG, stored with photos so backups keep it), title, tagline, footer; placeholders {weekday} {date} {business} {page} {contact}.
+- Preview: per-post title and tagline (`menus.title`/`menus.tagline`, migration 0002); empty = Settings text.
+- Layout: page-1 hero band, merged side sections, exact-minimum tile fallback so small menus fit one post.
+- Renderer: Fraunces serif, price tags on photos, text cards for dishes without photos, logo on collage + receipts + Menu header.
+- Fix: `Txt` drops its default `text-text` when a color class is passed (snackbars were dark-on-dark, status chips/pills could be wrong).
+- Not yet seen with real food photos or on Android.
