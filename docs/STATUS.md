@@ -126,3 +126,21 @@ Known gaps / decisions:
 3. On Main: More → Sync (starts the server on 47800) → Copy code text under the LAN QR. On the host: `adb -s emulator-5554 forward tcp:47800 tcp:47800`.
 4. On Field: Sync → Sync over LAN → Address `10.0.2.2:47800` → Paste code instead → paste the LAN code. The typed address replaces the code's. Later syncs reuse it with "Sync now".
 5. Check that the menu and allocation appear on Field. Sell a walk-in. Sync again, then check Main's Bayad and Audit.
+
+## Needs real-device testing (none of this has run on Android yet)
+**Sync**
+- Nearby between two real phones (permissions on Android 12, 13 and 14; Bluetooth/Wi-Fi/Location off; Main screen locked mid-transfer; 100+ orders in one batch). **UNVERIFIED ON DEVICE.**
+- LAN over a real hotspot: Main's IP from expo-network and whether the hotspot interface accepts inbound TCP on 47800; the two-emulator test above.
+- QR: camera scan speed of 1400-char pages, and the 8-page cycle at arm's length.
+- Pull the plug mid-sync (kill the app, walk out of range), then sync again. Nothing should be duplicated or lost.
+
+**Native features**
+- Camera/gallery dish photos, crop, storage.
+- Share sheet for collage pages and receipts.
+- Backup zip and restore, then reload.
+- Erase phone.
+- Skia rendering on Hermes: fonts load and the collage/receipt PNGs match the web output.
+
+**Look and feel**
+- Light/dark on device; Field +2px type and 56px targets; adaptive and monochrome icon; splash.
+- Performance: the P1 "menu posted in under 3 minutes" timing; ledger recompute with a few thousand orders.
