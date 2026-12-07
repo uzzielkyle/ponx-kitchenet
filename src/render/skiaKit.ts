@@ -1,0 +1,115 @@
+import { Asset } from 'expo-asset';
+import { Skia, ClipOp, PaintStyle, StrokeCap, StrokeJoin, type SkCanvas, type SkFont, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
+import { MARK_PATHS } from '../theme/brand';
+import { wrapText } from '../domain/text.ts';
+
+const FONT_FILES = {
+	500: require('@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf'),
+	600: require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'),
+	700: require('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf'),
+} as const;
+export type Weight = keyof typeof FONT_FILES;
+
+let faces: Promise<Record<Weight, SkTypeface>> | null = null;
+/** Loads Plus Jakarta Sans typefaces once for offscreen drawing. */
+export function loadFaces(): Promise<Record<Weight, SkTypeface>> {
+	faces ??= (async () => {
+		const out = {} as Record<Weight, SkTypeface>;
+		for (const w of [500, 600, 700] as Weight[]) {
+			const a = await Asset.fromModule(FONT_FILES[w]).downloadAsync();
+			const tf = Skia.Typeface.MakeFreeTypeFaceFromData(await Skia.Data.fromURI(a.localUri ?? a.uri));
+			if (!tf) throw new Error('Could not load font');
+			out[w] = tf;
+		}
+		return out;
+	})();
+	faces.catch(() => { faces = null; });
+	return faces;
+}
+
+export async function loadImage(uri: string | null): Promise<SkImage | null> {
+	if (!uri) return null;
+	try {
+		return Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(uri));
+	} catch {
+		return null; // missing photo → placeholder
+	}
+}
+
+export const paint = (color: string, opts: { stroke?: number; alpha?: number } = {}) => {
+	const p = Skia.Paint();
+	p.setAntiAlias(true);
+	p.setColor(Skia.Color(color));
+	if (opts.alpha !== undefined) p.setAlphaf(opts.alpha);
+	if (opts.stroke) {
+		p.setStyle(PaintStyle.Stroke);
+		p.setStrokeWidth(opts.stroke);
+		p.setStrokeCap(StrokeCap.Round);
+		p.setStrokeJoin(StrokeJoin.Round);
+	}
+	return p;
+};
+
+export const font = (tf: SkTypeface, size: number): SkFont => Skia.Font(tf, size);
+/** Advance width (measureText gives ink bounds, which breaks spacing). */
+export const width = (f: SkFont, s: string) => f.getGlyphWidths(f.getGlyphIDs(s)).reduce((a, b) => a + b, 0);
+export const rrect = (x: number, y: number, w: number, h: number, r: number) => Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r);
+
+/** Draws an image into a rounded box, cropped to cover. */
+export function drawCover(c: SkCanvas, img: SkImage, x: number, y: number, w: number, h: number, r: number) {
+	const s = Math.max(w / img.width(), h / img.height());
+	const sw = w / s, sh = h / s;
+	c.save();
+	c.clipRRect(rrect(x, y, w, h, r), ClipOp.Intersect, true);
+	c.drawImageRect(img, Skia.XYWHRect((img.width() - sw) / 2, (img.height() - sh) / 2, sw, sh), Skia.XYWHRect(x, y, w, h), paint('#000'));
+	c.restore();
+}
+
+/** Chef-hat mark scaled to `size`, top-left at (x, y). */
+export function drawMark(c: SkCanvas, x: number, y: number, size: number, color: string, alpha = 1) {
+	c.save();
+	c.translate(x, y);
+	c.scale(size / 64, size / 64);
+	for (const p of MARK_PATHS) {
+		const path = Skia.Path.MakeFromSVGString(p.d);
+		if (path) c.drawPath(path, paint(color, { stroke: p.w, alpha }));
+	}
+	c.restore();
+}
+
+/** Text with letter spacing (Skia has none built in). Returns the drawn width. */
+export function drawSpaced(c: SkCanvas, s: string, x: number, y: number, f: SkFont, color: string, spacing: number): number {
+	let cx = x;
+	const p = paint(color);
+	for (const ch of s) {
+		c.drawText(ch, cx, y, p, f);
+		cx += width(f, ch) + spacing;
+	}
+	return cx - x - spacing;
+}
+
+export function drawLines(c: SkCanvas, text: string, x: number, y: number, maxW: number, maxLines: number, f: SkFont, color: string, lineH: number): number {
+	const lines = wrapText(text, maxW, maxLines, (s) => width(f, s));
+	const p = paint(color);
+	lines.forEach((l, i) => c.drawText(l, x, y + i * lineH, p, f));
+	return lines.length;
+}
+
+/** Five-point filled star centered at (cx, cy). */
+export function drawStar(c: SkCanvas, cx: number, cy: number, r: number, color: string) {
+	const pts: string[] = [];
+	for (let i = 0; i < 10; i++) {
+		const rad = i % 2 ? r * 0.45 : r;
+		const a = -Math.PI / 2 + (i * Math.PI) / 5;
+		pts.push(`${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`);
+	}
+	const path = Skia.Path.MakeFromSVGString(`M${pts.join('L')}Z`);
+	if (!path) return;
+	c.drawPath(path, paint(color));
+}
+
+export function surface(w: number, h: number) {
+	const s = Skia.Surface.MakeOffscreen(w, h);
+	if (!s) throw new Error('Could not create drawing surface');
+	return s;
+}

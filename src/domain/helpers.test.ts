@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addDays, daysBetween, todayManila } from './dates.ts';
+import { wrapText } from './text.ts';
+import { checkPin, hashPin, validPin } from './pin.ts';
+import { parsePeso, centavosToInput } from './money.parse.ts';
+
+test('dates: Manila today, addDays across month end, daysBetween', () => {
+	assert.equal(todayManila(new Date('2026-12-07T17:00:00Z')), '2026-12-08'); // 1 AM Manila
+	assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+	assert.equal(daysBetween('2026-12-01', '2026-12-08T10:00:00Z'), 7);
+});
+
+const m = (s: string) => s.length * 10;
+test('wrapText: fits, wraps, and ellipsizes the last line', () => {
+	assert.deepEqual(wrapText('Adobo', 100, 2, m), ['Adobo']);
+	assert.deepEqual(wrapText('Pork Sinigang sa Miso', 140, 2, m), ['Pork Sinigang', 'sa Miso']);
+	assert.deepEqual(wrapText('Pork Sinigang sa Miso', 140, 1, m), ['Pork Sinigang…']);
+	assert.deepEqual(wrapText('Chicken Adobo', 70, 2, m), ['Chicken', 'Adobo']);
+	const [one] = wrapText('Supercalifragilistic', 80, 1, m);
+	assert.ok(one!.endsWith('…') && m(one!) <= 80);
+});
+
+test('pin: 4–6 digits, salted hash verifies', () => {
+	assert.ok(validPin('1234') && !validPin('12a4') && !validPin('123'));
+	const h = hashPin('2468');
+	assert.ok(checkPin('2468', h));
+	assert.ok(!checkPin('1357', h));
+	assert.ok(!checkPin('2468', null));
+	assert.notEqual(hashPin('2468'), h); // salted
+});
+
+test('parsePeso: exact centavos, rejects junk', () => {
+	assert.equal(parsePeso('1,250'), 125000);
+	assert.equal(parsePeso('₱99.5'), 9950);
+	assert.equal(parsePeso('0.07'), 7);
+	assert.equal(parsePeso('12.345'), null);
+	assert.equal(parsePeso('-5'), null);
+	assert.equal(parsePeso(''), null);
+	assert.equal(centavosToInput(9950), '99.50');
+	assert.equal(centavosToInput(12000), '120');
+});

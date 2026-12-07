@@ -1,0 +1,28 @@
+import { eq } from 'drizzle-orm';
+import { db, type DB, type Tx } from '../client';
+import { settings } from '../schema';
+
+export type SettingKey =
+	| 'role' | 'device_id' | 'device_label' | 'device_prefix' | 'main_id' | 'pair_key' | 'pin_hash'
+	| 'business_name' | 'page_name' | 'contact_no' | 'order_cutoff' | 'logo_path'
+	| 'caption_header' | 'caption_item' | 'caption_footer' | 'default_aspect' | 'last_backup_at'
+	| 'next_seq' | 'next_order_no' | 'next_payment_no' | 'field_counter';
+
+export function getSetting(key: SettingKey, tx: DB | Tx = db): string | null {
+	return tx.select().from(settings).where(eq(settings.key, key)).get()?.value ?? null;
+}
+
+export function setSetting(key: SettingKey, value: string, tx: DB | Tx = db): void {
+	tx.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run();
+}
+
+export function allSettings(): Partial<Record<SettingKey, string>> {
+	return Object.fromEntries(db.select().from(settings).all().map((r) => [r.key, r.value]));
+}
+
+/** Atomically takes the next value of a counter stored in settings. */
+export function takeCounter(key: 'next_seq' | 'next_order_no' | 'next_payment_no' | 'field_counter', tx: DB | Tx): number {
+	const n = Number(getSetting(key, tx) ?? '1');
+	setSetting(key, String(n + 1), tx);
+	return n;
+}

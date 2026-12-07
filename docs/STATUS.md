@@ -8,3 +8,24 @@
 
 ## P0 — skipped by request
 Nearby transport is **UNVERIFIED ON DEVICE**.
+
+## P1 — code done, UI not yet checked on Android
+Done:
+- First-run setup (Main): business info, PIN (salted SHA-256), seeded categories.
+- DB: drizzle schema for the full data model + decided tables (`delivery_events`, `corrections`), migration `drizzle/0000_init.sql`, async open (web worker), seq stamping on every syncable write.
+- Glossary: search, grouped by category, add/edit (camera or gallery, square crop, ≤1600px JPEG 0.85), best seller, notes, archive with undo.
+- Categories: rename, tier, collage/add-on flags, reorder, delete-if-empty.
+- Menu builder: date (default tomorrow, Manila), 1:1/3:4, copy a previous menu, price override, highlights (max 3), remove with undo, show-price toggle.
+- Collage: Skia offscreen renderer (always light), compact/roomy variants, header lockup, sections, tiles, price pills, ★, placeholder, footer. Share per page or all; marks menu posted.
+- Caption: editable Taglish template, full + per page, Copy.
+- Backup: VACUUM INTO snapshot + photos + manifest zipped → share sheet; restore with PIN + confirm → reload. 7-day reminder banner.
+- Web: `.web.ts` twins for share (download), photos (data URI), zip (unsupported message), Skia (CanvasKit from `public/canvaskit.wasm`), dialogs.
+
+Untested:
+- Nothing in P1 has run on Android yet. Camera/gallery, file storage, share sheet, backup zip and restore are native-only.
+- Web preview was spot-checked once in headless Chromium: setup → glossary → menu → collage preview ran without errors and the collage PNG rendered correctly.
+
+Known gaps:
+- "Share menu" opens the share sheet once per image (expo-sharing takes one file at a time).
+- Restore replaces the DB file and reloads; a crash mid-copy would need a second restore.
+- The "under 3 minutes" P1 gate is a manual timing on a phone.

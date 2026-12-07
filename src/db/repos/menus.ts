@@ -1,0 +1,106 @@
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { db } from '../client';
+import { categories, dishes, menu_items, menus } from '../schema';
+import { stampNew, stampUpdate, nowIso } from './stamp';
+import { MAX_HIGHLIGHTS, type Aspect, type LayoutItem } from '../../domain/layout/index.ts';
+
+export type Menu = typeof menus.$inferSelect;
+export type MenuItem = typeof menu_items.$inferSelect;
+
+export const menusQuery = () =>
+	db.select().from(menus).where(isNull(menus.deleted_at)).orderBy(desc(menus.delivery_date));
+
+export function getMenu(id: string): Menu | undefined {
+	return db.select().from(menus).where(eq(menus.id, id)).get();
+}
+
+/** Menu items joined with their dish and category, in display order. */
+export const menuItemsQuery = (menuId: string) =>
+	db.select({
+		id: menu_items.id, price: menu_items.price, is_highlight: menu_items.is_highlight, capacity: menu_items.capacity,
+		sort_order: menu_items.sort_order, dish_id: dishes.id, name: dishes.name, photo_path: dishes.photo_path,
+		is_best_seller: dishes.is_best_seller, default_price: dishes.default_price,
+		category_id: categories.id, category_name: categories.name, category_order: categories.sort_order,
+		tier: categories.tier, show_in_collage: categories.show_in_collage, is_addon: categories.is_addon,
+	})
+		.from(menu_items)
+		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
+		.innerJoin(categories, eq(categories.id, dishes.category_id))
+		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at)))
+		.orderBy(asc(categories.sort_order), asc(menu_items.sort_order));
+
+export type MenuRow = Awaited<ReturnType<ReturnType<typeof menuItemsQuery>['all']>>[number];
+
+export function toLayoutItems(rows: MenuRow[]): LayoutItem[] {
+	return rows.map((r) => ({
+		id: r.id, name: r.name, price: r.price, categoryId: r.category_id, categoryName: r.category_name,
+		categoryOrder: r.category_order, tier: r.tier, isHighlight: r.is_highlight, isBestSeller: r.is_best_seller,
+		showInCollage: r.show_in_collage,
+	}));
+}
+
+export function createMenu(deliveryDate: string, aspect: Aspect, copyFromId?: string): string {
+	return db.transaction((tx) => {
+		const m = stampNew(tx);
+		tx.insert(menus).values({ ...m, delivery_date: deliveryDate, aspect, status: 'draft', show_price: true }).run();
+		if (copyFromId) {
+			const src = tx.select().from(menu_items).where(and(eq(menu_items.menu_id, copyFromId), isNull(menu_items.deleted_at))).all();
+			for (const it of src) {
+				tx.insert(menu_items).values({
+					...stampNew(tx), menu_id: m.id, dish_id: it.dish_id, price: it.price,
+					is_highlight: it.is_highlight, capacity: null, sort_order: it.sort_order,
+				}).run();
+			}
+		}
+		return m.id;
+	});
+}
+
+export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date'>>): void {
+	db.transaction((tx) => tx.update(menus).set({ ...patch, ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
+}
+
+export function deleteMenu(id: string): void {
+	db.transaction((tx) => tx.update(menus).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
+}
+
+/** Adds a dish at its default price; re-adding a dish already on the menu is a no-op. */
+export function addDishToMenu(menuId: string, dishId: string): void {
+	db.transaction((tx) => {
+		const live = tx.select().from(menu_items).where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at))).all();
+		if (live.some((i) => i.dish_id === dishId)) return;
+		const dish = tx.select().from(dishes).where(eq(dishes.id, dishId)).get();
+		if (!dish) throw new Error('Dish not found');
+		tx.insert(menu_items).values({
+			...stampNew(tx), menu_id: menuId, dish_id: dishId, price: dish.default_price,
+			is_highlight: false, capacity: null, sort_order: live.length,
+		}).run();
+	});
+}
+
+export function removeMenuItem(itemId: string): void {
+	db.transaction((tx) => tx.update(menu_items).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run());
+}
+
+export function restoreMenuItem(itemId: string): void {
+	db.transaction((tx) => tx.update(menu_items).set({ deleted_at: null, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run());
+}
+
+export function setItemPrice(itemId: string, price: number): void {
+	if (!Number.isInteger(price) || price < 0) throw new Error('Price must be zero or more');
+	db.transaction((tx) => tx.update(menu_items).set({ price, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run());
+}
+
+/** Toggles Highlight; refuses a 4th (instructions §5.2: max 3). */
+export function toggleHighlight(itemId: string): void {
+	db.transaction((tx) => {
+		const it = tx.select().from(menu_items).where(eq(menu_items.id, itemId)).get();
+		if (!it) return;
+		if (!it.is_highlight) {
+			const count = tx.select().from(menu_items)
+				.where(and(eq(menu_items.menu_id, it.menu_id), eq(menu_items.is_highlight, true), isNull(menu_items.deleted_at))).all().length;
+			if (count >= MAX_HIGHLIGHTS) throw new Error(`Up to ${MAX_HIGHLIGHTS} highlights only`);
+		}
+		tx.update(menu_items).set({ is_highlight: !it.is_highlight, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run();
+	});
+}

@@ -7,7 +7,10 @@
     "icon": "./assets/images/icon.png",
     "scheme": "kitchenet",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android", "web"],
+    "platforms": [
+      "android",
+      "web"
+    ],
     "android": {
       "package": "com.ponx.kitchenet",
       "adaptiveIcon": {
@@ -18,7 +21,10 @@
       },
       "predictiveBackGestureEnabled": false
     },
-    "web": { "output": "single", "favicon": "./assets/images/favicon.png" },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
     "plugins": [
       "expo-router",
       "expo-sqlite",
@@ -29,10 +35,17 @@
           "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160,
-          "dark": { "backgroundColor": "#1C1A1F", "image": "./assets/images/splash-icon.png" }
+          "dark": {
+            "backgroundColor": "#1C1A1F",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
-      ]
+      ],
+      "expo-asset"
     ],
-    "experiments": { "typedRoutes": true, "reactCompiler": true }
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
   }
 }
