@@ -1,5 +1,5 @@
 import { Asset } from 'expo-asset';
-import { Skia, ClipOp, PaintStyle, StrokeCap, StrokeJoin, type SkCanvas, type SkFont, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
+import { Skia, ClipOp, PaintStyle, StrokeCap, StrokeJoin, TileMode, type SkCanvas, type SkFont, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
 import { MARK_PATHS } from '../theme/brand';
 import { wrapText } from '../domain/text.ts';
 
@@ -7,15 +7,18 @@ const FONT_FILES = {
 	500: require('@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf'),
 	600: require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'),
 	700: require('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf'),
+	// Collage titles and section names (decided 2026-12-08): warm serif.
+	serif: require('@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.ttf'),
+	serifItalic: require('@expo-google-fonts/fraunces/400Regular_Italic/Fraunces_400Regular_Italic.ttf'),
 } as const;
 export type Weight = keyof typeof FONT_FILES;
 
 let faces: Promise<Record<Weight, SkTypeface>> | null = null;
-/** Loads Plus Jakarta Sans typefaces once for offscreen drawing. */
+/** Loads the typefaces once for offscreen drawing (Plus Jakarta Sans + Fraunces). */
 export function loadFaces(): Promise<Record<Weight, SkTypeface>> {
 	faces ??= (async () => {
 		const out = {} as Record<Weight, SkTypeface>;
-		for (const w of [500, 600, 700] as Weight[]) {
+		for (const w of Object.keys(FONT_FILES) as unknown as Weight[]) {
 			const a = await Asset.fromModule(FONT_FILES[w]).downloadAsync();
 			const tf = Skia.Typeface.MakeFreeTypeFaceFromData(await Skia.Data.fromURI(a.localUri ?? a.uri));
 			if (!tf) throw new Error('Could not load font');
@@ -106,6 +109,27 @@ export function drawStar(c: SkCanvas, cx: number, cy: number, r: number, color: 
 	const path = Skia.Path.MakeFromSVGString(`M${pts.join('L')}Z`);
 	if (!path) return;
 	c.drawPath(path, paint(color));
+}
+
+/** Vertical fade to black over the bottom of a rounded box (legible text on photos). */
+export function drawFade(c: SkCanvas, x: number, y: number, w: number, h: number, r: number, from: number, alpha: number) {
+	const shader = Skia.Shader.MakeLinearGradient(
+		{ x: 0, y: y + h * from }, { x: 0, y: y + h },
+		[Skia.Color('rgba(0,0,0,0)'), Skia.Color(`rgba(0,0,0,${alpha})`)], null, TileMode.Clamp,
+	);
+	const p = Skia.Paint();
+	p.setShader(shader);
+	c.save();
+	c.clipRRect(rrect(x, y, w, h, r), ClipOp.Intersect, true);
+	c.drawRect(Skia.XYWHRect(x, y, w, h), p);
+	c.restore();
+}
+
+/** Draws an image scaled to fit (no crop) inside a box, centered. */
+export function drawContain(c: SkCanvas, img: SkImage, x: number, y: number, w: number, h: number) {
+	const s = Math.min(w / img.width(), h / img.height());
+	const dw = img.width() * s, dh = img.height() * s;
+	c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x + (w - dw) / 2, y + (h - dh) / 2, dw, dh), paint('#000'));
 }
 
 export function surface(w: number, h: number) {

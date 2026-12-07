@@ -1,9 +1,9 @@
 /**
  * Collage layout engine — pure and deterministic.
  *
- * Model (like a printed menu):
- *  - Page 1 may have a LEFT HIGHLIGHT COLUMN with 1–3 big main-dish tiles.
- *  - The rest is SECTIONS with headings (ULAM, RICE MEALS, DESSERT…), tiles under each.
+ * Model (food-first, decided 2026-12-08):
+ *  - Page 1 may have a full-width HERO BAND on top with 1–3 highlighted dishes side by side.
+ *  - The rest is SECTIONS with headings (Ulam, Rice Meals, Dessert…), tiles under each.
  *  - Tile size depends on the category tier: 'main' targets big tiles, 'side' small tiles.
  *    Tiles may shrink (down to MIN_TILE) so more fits on one image.
  *  - Sections are never cut unless one section alone cannot fit a full page.
@@ -44,7 +44,7 @@ export interface Page {
 export interface Variant { id: VariantId; pages: Page[] }
 
 export const CANVAS = { width: 1080, margin: 48, gutter: 20, headingH: 52, sectionGap: 24 } as const;
-export const TARGET_TILE: Record<Tier, number> = { main: 300, side: 210 };
+export const TARGET_TILE: Record<Tier, number> = { main: 270, side: 200 };
 export const MIN_TILE = 150;
 export const MAX_HIGHLIGHTS = 3;
 
@@ -52,10 +52,13 @@ export function canvasHeight(aspect: Aspect): number {
 	return aspect === '1:1' ? 1080 : 1440;
 }
 
-/** Name + price label height under a photo. */
+/** Name label height under a photo (the price sits on the photo as a tag). */
 export function labelHeight(tileW: number): number {
-	return Math.max(56, Math.round(tileW * 0.28));
+	return Math.max(52, Math.round(tileW * 0.24));
 }
+
+/** Share of the body height the page-1 hero band takes. */
+export const HERO_SHARE: Record<Aspect, number> = { '1:1': 0.42, '3:4': 0.4 };
 
 interface Frame { W: number; H: number; header: Rect; footer: Rect; body: Rect }
 
@@ -90,7 +93,7 @@ function buildSections(items: LayoutItem[], exclude: Set<string>): Section[] {
 		if (!it.showInCollage || exclude.has(it.id)) continue;
 		let s = map.get(it.categoryId);
 		if (!s) {
-			s = { title: it.categoryName.toUpperCase(), tier: it.tier, items: [], order: it.categoryOrder };
+			s = { title: it.categoryName, tier: it.tier, items: [], order: it.categoryOrder };
 			map.set(it.categoryId, s);
 		}
 		s.items.push(it);
@@ -164,7 +167,7 @@ function splitOversized(sections: Section[], fullPanel: Rect): Section[] {
 		const chunk = (k: number) => {
 			const size = Math.ceil(s.items.length / k);
 			return Array.from({ length: k }, (_, i) => ({
-				title: i === 0 ? s.title : `${s.title} (CONT.)`,
+				title: i === 0 ? s.title : `${s.title} (cont.)`,
 				tier: s.tier,
 				items: s.items.slice(i * size, (i + 1) * size),
 			})).filter((c) => c.items.length > 0);
@@ -211,13 +214,13 @@ function paginate(sections: Section[], firstPanel: Rect, fullPanel: Rect, pageWe
 
 // ---------- placement ----------
 
-function placeHighlights(items: LayoutItem[], col: Rect): Tile[] {
+/** Hero band: highlights side by side, full-bleed photos (name and price are drawn on the photo). */
+function placeHighlights(items: LayoutItem[], band: Rect): Tile[] {
 	const g = CANVAS.gutter;
-	const h = (col.h - g * (items.length - 1)) / items.length;
+	const w = (band.w - g * (items.length - 1)) / items.length;
 	return items.map((item, i) => {
-		const rect = { x: col.x, y: col.y + i * (h + g), w: col.w, h };
-		const label = labelHeight(Math.min(col.w, h));
-		return { item, rect, photo: { x: rect.x, y: rect.y, w: rect.w, h: rect.h - label }, size: 'highlight' as const };
+		const rect = { x: band.x + i * (w + g), y: band.y, w, h: band.h };
+		return { item, rect, photo: rect, size: 'highlight' as const };
 	});
 }
 
@@ -251,10 +254,11 @@ function placeSections(page: Plan['pages'][number]): SectionBlock[] {
 export function buildVariant(items: LayoutItem[], aspect: Aspect, id: VariantId): Variant {
 	const f = frameFor(aspect);
 	const highlights = pickHighlights(items);
-	const colW = Math.round(f.body.w * (aspect === '3:4' ? 0.4 : 0.38));
-	const heroCol = { x: f.body.x, y: f.body.y, w: colW, h: f.body.h };
+	const bandH = Math.round(f.body.h * HERO_SHARE[aspect]);
+	const band = { x: f.body.x, y: f.body.y, w: f.body.w, h: bandH };
+	const gap = CANVAS.gutter * 1.5;
 	const firstPanel = highlights.length
-		? { x: f.body.x + colW + CANVAS.gutter * 1.5, y: f.body.y, w: f.body.w - colW - CANVAS.gutter * 1.5, h: f.body.h }
+		? { x: f.body.x, y: f.body.y + bandH + gap, w: f.body.w, h: f.body.h - bandH - gap }
 		: f.body;
 
 	const sections = splitOversized(buildSections(items, new Set(highlights.map((h) => h.id))), firstPanel);
@@ -266,7 +270,7 @@ export function buildVariant(items: LayoutItem[], aspect: Aspect, id: VariantId)
 	const total = Math.max(1, plan.pages.length);
 	const pages: Page[] = plan.pages.map((p, index) => ({
 		index, total, header: f.header, footer: f.footer,
-		highlights: index === 0 ? placeHighlights(highlights, heroCol) : [],
+		highlights: index === 0 ? placeHighlights(highlights, band) : [],
 		sections: placeSections(p),
 	}));
 	if (pages.length === 0 && highlights.length) {

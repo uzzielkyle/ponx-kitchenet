@@ -4,7 +4,7 @@ import { settings } from '../schema';
 
 export type SettingKey =
 	| 'role' | 'device_id' | 'device_label' | 'device_prefix' | 'main_id' | 'pair_key' | 'pin_hash'
-	| 'business_name' | 'page_name' | 'contact_no' | 'logo_path'
+	| 'business_name' | 'page_name' | 'contact_no' | 'logo_path' | 'collage_title' | 'collage_tagline' | 'collage_footer'
 	| 'caption_header' | 'caption_item' | 'caption_footer' | 'default_aspect' | 'last_backup_at'
 	| 'next_seq' | 'next_order_no' | 'next_payment_no' | 'field_counter'
 	| 'lan_token' | 'lan_last' | 'balance_snapshot' | 'last_sync_at' | 'last_sync_via';

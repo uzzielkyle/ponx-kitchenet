@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client';
 import { orders, payments } from '../db/schema';
 import { orderLinesWithNames } from '../db/repos/orders';
+import { photoUri } from '../platform/photos';
 import { allSettings } from '../db/repos/settings';
 import { balanceBefore, lineCharge, type CustomerLedger } from '../domain/ledger/index.ts';
 import { toManilaInput } from '../domain/dates.ts';
@@ -12,7 +13,7 @@ import type { ReceiptData } from '../render/receipt';
 
 function shell() {
 	const s = allSettings();
-	return { business: s.business_name ?? "Ponx's KitcheNet", contact: s.contact_no ?? '' };
+	return { business: s.business_name ?? "Ponx's KitcheNet", contact: s.contact_no ?? '', logo: photoUri(s.logo_path || null) };
 }
 
 function slipLines(orderId: string) {

@@ -3,6 +3,9 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronRight, DatabaseBackup, KeyRound, LayoutGrid, Upload } from 'lucide-react-native';
 import { ResetPhone } from '@/ui/ResetPhone';
+import { LogoPicker } from '@/ui/LogoPicker';
+import { useBrand } from '@/state/brand';
+import { COLLAGE_DEFAULTS } from '@/domain/caption/collageText';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -20,18 +23,23 @@ import type { Aspect } from '@/domain/layout';
 
 export default function Settings() {
 	const s0 = allSettings();
-	const [f, setF] = useState({ business_name: s0.business_name ?? '', page_name: s0.page_name ?? '', contact_no: s0.contact_no ?? '' });
+	const [f, setF] = useState({
+		business_name: s0.business_name ?? '', page_name: s0.page_name ?? '', contact_no: s0.contact_no ?? '',
+		collage_title: s0.collage_title ?? COLLAGE_DEFAULTS.title, collage_tagline: s0.collage_tagline ?? COLLAGE_DEFAULTS.tagline, collage_footer: s0.collage_footer ?? COLLAGE_DEFAULTS.footer,
+	});
 	const [aspect, setAspect] = useState<Aspect>((s0.default_aspect as Aspect) ?? '1:1');
 	const [tpl, setTpl] = useState(getTemplate());
 	const [pin, setPin] = useState({ old: '', next: '' });
 	const [busy, setBusy] = useState(false);
 	const c = useColors();
 	const show = useSnack((x) => x.show);
+	const refreshBrand = useBrand((x) => x.refresh);
 
 	const save = () => {
 		(Object.keys(f) as (keyof typeof f)[]).forEach((k) => setSetting(k, f[k].trim()));
 		setSetting('default_aspect', aspect);
 		saveTemplate(tpl);
+		refreshBrand();
 		show('Settings saved');
 	};
 	const changePin = () => {
@@ -69,6 +77,13 @@ export default function Settings() {
 			<Field label="Business name" value={f.business_name} onChangeText={(v) => setF({ ...f, business_name: v })} />
 			<Field label="Facebook page name" value={f.page_name} onChangeText={(v) => setF({ ...f, page_name: v })} />
 			<Field label="Contact number" value={f.contact_no} onChangeText={(v) => setF({ ...f, contact_no: v })} keyboardType="phone-pad" />
+
+			<SectionTitle>Collage</SectionTitle>
+			<LogoPicker />
+			<Field label="Title" value={f.collage_title} onChangeText={(v) => setF({ ...f, collage_title: v })} hint="Each post can change it on its Preview screen" />
+			<Field label="Tagline" value={f.collage_tagline} onChangeText={(v) => setF({ ...f, collage_tagline: v })} hint="Small line under the title. Leave empty to hide." />
+			<Field label="Footer" value={f.collage_footer} onChangeText={(v) => setF({ ...f, collage_footer: v })} />
+			<Txt variant="caption" className="text-muted">You can use {'{weekday}'} {'{date}'} {'{business}'} {'{page}'} {'{contact}'}.</Txt>
 			<Txt variant="label">Default collage shape</Txt>
 			<Segmented value={aspect} onChange={setAspect} options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
 			{link('Categories', LayoutGrid, '/(main)/more/settings/categories')}

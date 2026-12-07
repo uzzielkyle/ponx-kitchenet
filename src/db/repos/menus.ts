@@ -56,7 +56,7 @@ export function createMenu(deliveryDate: string, aspect: Aspect, copyFromId?: st
 	});
 }
 
-export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date'>>): void {
+export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date' | 'title' | 'tagline'>>): void {
 	db.transaction((tx) => tx.update(menus).set({ ...patch, ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
 }
 

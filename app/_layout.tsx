@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { initDb } from '@/db/client';
 import { palette } from '@/theme/tokens';
 import { useApp } from '@/state/app';
+import { useBrand } from '@/state/brand';
 import { Snackbar } from '@/ui/snackbar';
 import { Txt } from '@/ui/Txt';
 
@@ -22,7 +23,8 @@ const themeVars = { light: toVars(palette.light), dark: toVars(palette.dark) };
 
 function Boot({ onReady }: { onReady: () => void }) {
 	const refresh = useApp((s) => s.refresh);
-	useEffect(() => { refresh(); onReady(); }, [refresh, onReady]);
+	const refreshBrand = useBrand((s) => s.refresh);
+	useEffect(() => { refresh(); refreshBrand(); onReady(); }, [refresh, refreshBrand, onReady]);
 	return <Stack screenOptions={{ headerShown: false }} />;
 }
 

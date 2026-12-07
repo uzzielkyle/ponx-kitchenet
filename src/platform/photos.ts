@@ -14,6 +14,17 @@ export async function savePhoto(srcUri: string, id: string, width: number): Prom
 	return `photos/${name}`;
 }
 
+/** Business logo: PNG (keeps transparency), max 600px, in documents/photos so backups include it. */
+export async function saveLogo(srcUri: string): Promise<string> {
+	const ctx = ImageManipulator.manipulate(srcUri);
+	ctx.resize({ width: 600 });
+	const out = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.PNG });
+	if (!dir().exists) dir().create();
+	const name = `logo-${Date.now()}.png`;
+	await new File(out.uri).copy(new File(dir(), name));
+	return `photos/${name}`;
+}
+
 export function photoUri(path: string | null): string | null {
 	return path ? new File(Paths.document, path).uri : null;
 }

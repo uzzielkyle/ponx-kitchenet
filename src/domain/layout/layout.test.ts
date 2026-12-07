@@ -55,10 +55,30 @@ test('highlights only on page 1, capped at 3', () => {
   for (const p of v.pages.slice(1)) assert.equal(p.highlights.length, 0);
 });
 
+test('page 1 hero band spans the full width above every section', () => {
+  for (const aspect of ['1:1', '3:4'] as const) {
+    const { body } = frameFor(aspect);
+    for (const n of [1, 2, 3]) {
+      const p = buildVariant(menu([6, 4, 3, 2], n), aspect, 'compact').pages[0];
+      assert.equal(p.highlights.length, n);
+      const left = Math.min(...p.highlights.map((t) => t.rect.x));
+      const right = Math.max(...p.highlights.map((t) => t.rect.x + t.rect.w));
+      assert.ok(Math.abs(left - body.x) < 1 && Math.abs(right - (body.x + body.w)) < 1, 'hero spans the body width');
+      const heroBottom = Math.max(...p.highlights.map((t) => t.rect.y + t.rect.h));
+      for (const s of p.sections) assert.ok(s.heading.y >= heroBottom, 'sections sit below the hero');
+    }
+  }
+});
+
+test('section titles keep their category casing', () => {
+  const v = buildVariant(menu([2, 2], 0), '1:1', 'compact');
+  assert.deepEqual(v.pages[0].sections.map((s) => s.title), ['Ulam', 'Rice Meals']);
+});
+
 test('sections are not split when they fit', () => {
   const v = buildVariant(menu([6, 4, 3, 2], 2), '1:1', 'compact');
   const titles = v.pages.flatMap((p) => p.sections.map((s) => s.title));
-  assert.ok(!titles.some((t) => t.includes('CONT.')));
+  assert.ok(!titles.some((t) => t.includes('(cont.)')));
 });
 
 test('roomy never uses fewer pages than compact', () => {

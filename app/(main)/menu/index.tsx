@@ -2,10 +2,11 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { CalendarDays, Plus, ShieldAlert } from 'lucide-react-native';
+import { BusinessHeader } from '@/ui/BusinessHeader';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, EmptyState, Wordmark } from '@/ui/bits';
+import { Card, EmptyState } from '@/ui/bits';
 import { useColors } from '@/ui/useColors';
 import { menusQuery } from '@/db/repos/menus';
 import { backupDue } from '@/db/repos/backupInfo';
@@ -19,7 +20,7 @@ export default function Menus() {
 	const add = () => router.push('/(main)/menu/new');
 	return (
 		<Screen title="Menu" footer={<Button label="New menu" icon={Plus} onPress={add} />}>
-			<View className="py-2"><Wordmark /></View>
+			<View className="py-2"><BusinessHeader /></View>
 			{menus.length > 0 && backupDue() ? (
 				<Card onPress={() => router.push('/(main)/more/settings')} className="bg-warning-tint border-warning">
 					<View className="flex-row gap-3 items-center">

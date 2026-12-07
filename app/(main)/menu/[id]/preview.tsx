@@ -7,7 +7,7 @@ import { Copy, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Segmented, SectionTitle } from '@/ui/bits';
+import { Card, Field, Segmented, SectionTitle } from '@/ui/bits';
 import { useSnack } from '@/ui/snackbar';
 import { useColors } from '@/ui/useColors';
 import { menuItemsQuery, menusQuery, toLayoutItems, updateMenu } from '@/db/repos/menus';
@@ -15,6 +15,7 @@ import { allSettings } from '@/db/repos/settings';
 import { getTemplate } from '@/db/repos/captionTemplate';
 import { buildVariants, canvasHeight, CANVAS, type Page, type VariantId } from '@/domain/layout';
 import { buildCaptions } from '@/domain/caption';
+import { collageText } from '@/domain/caption/collageText';
 import { photoUri } from '@/platform/photos';
 import { loadSkia } from '@/platform/skia';
 import { shareBytes } from '@/platform/share';
@@ -31,6 +32,17 @@ export default function Preview() {
 	const c = useColors();
 	const show = useSnack((x) => x.show);
 	const [variantId, setVariantId] = useState<VariantId>('compact');
+	const [texts, setTexts] = useState<{ title: string; tagline: string } | null>(null);
+	const draft = texts ?? { title: menu?.title ?? '', tagline: menu?.tagline ?? '' };
+	const brand = useMemo(() => menu ? collageText({
+		deliveryDate: menu.delivery_date, business: s.business_name ?? '', page: s.page_name ?? '', contact: s.contact_no ?? '',
+		settings: { title: s.collage_title, tagline: s.collage_tagline, footer: s.collage_footer },
+		post: { title: menu.title, tagline: menu.tagline },
+	}) : null, [menu, s]);
+	const defaults = useMemo(() => menu ? collageText({
+		deliveryDate: menu.delivery_date, business: '', page: '', contact: '',
+		settings: { title: s.collage_title, tagline: s.collage_tagline },
+	}) : null, [menu, s]);
 	const [result, setResult] = useState<{ key: string; images?: { png: Uint8Array; base64: string }[]; error?: string } | null>(null);
 
 	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect) : []), [rows, menu]);
@@ -42,26 +54,25 @@ export default function Preview() {
 	}, variant.pages.map(pageIds)) : null, [menu, variant, rows, s]);
 
 	// Results are tagged with what they were drawn from, so stale images never show.
-	const renderKey = JSON.stringify([variant?.id, menu?.aspect, menu?.show_price, rows.map((r) => [r.id, r.price, r.is_highlight, r.photo_path])]);
+	const renderKey = JSON.stringify([variant?.id, menu?.aspect, menu?.show_price, brand, rows.map((r) => [r.id, r.price, r.is_highlight, r.photo_path])]);
 	const images = result?.key === renderKey ? result.images ?? null : null;
 	const error = result?.key === renderKey ? result.error ?? null : null;
 
 	useEffect(() => {
-		if (!menu || !variant) return;
+		if (!menu || !variant || !brand) return;
 		let live = true;
 		const key = renderKey;
 		(async () => {
 			await loadSkia();
 			const { renderCollage } = await import('@/render/collage');
 			const out = await renderCollage(variant.pages, {
-				aspect: menu.aspect, deliveryDate: menu.delivery_date, showPrice: menu.show_price,
-				pageName: s.page_name ?? '', contact: s.contact_no ?? '',
+				aspect: menu.aspect, showPrice: menu.show_price, ...brand, logo: photoUri(s.logo_path || null),
 				photos: new Map(rows.map((r) => [r.id, photoUri(r.photo_path)])),
 			});
 			if (live) setResult({ key, images: out });
 		})().catch((e: unknown) => live && setResult({ key, error: String(e) }));
 		return () => { live = false; };
-	}, [menu, variant, rows, s, renderKey]);
+	}, [menu, variant, rows, s, brand, renderKey]);
 
 	if (!menu || !variant || !captions) return <Screen title="Preview"><Txt className="text-muted">Add dishes to see a preview.</Txt></Screen>;
 
@@ -82,6 +93,12 @@ export default function Preview() {
 					value: v.id, label: `${v.id === 'compact' ? 'Compact' : 'Roomy'} · ${v.pages.length} ${v.pages.length === 1 ? 'post' : 'posts'}`,
 				}))} />
 			) : <Txt variant="caption" className="text-muted">One layout fits best for this menu.</Txt>}
+			<Card className="gap-2">
+				<Txt variant="heading">Text for this post</Txt>
+				<Field label="Title" value={draft.title} onChangeText={(title) => setTexts({ ...draft, title })} placeholder={defaults?.title} />
+				<Field label="Tagline" value={draft.tagline} onChangeText={(tagline) => setTexts({ ...draft, tagline })} placeholder={defaults?.tagline || 'None'} hint="Leave empty to use the Settings text" />
+				{texts ? <Button variant="secondary" label="Update collage" onPress={() => { updateMenu(menu.id, { title: draft.title.trim() || null, tagline: draft.tagline.trim() || null }); setTexts(null); }} /> : null}
+			</Card>
 			{error ? <Txt className="text-danger-ink">Could not draw the collage: {error}</Txt> : null}
 			{!images && !error ? <View className="py-12 items-center gap-2"><ActivityIndicator color={c.primary} /><Txt className="text-muted">Drawing…</Txt></View> : null}
 			{images?.map((img, i) => (

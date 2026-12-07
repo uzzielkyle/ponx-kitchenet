@@ -54,6 +54,8 @@ export const menus = sqliteTable('menus', {
 	aspect: text('aspect', { enum: ['1:1', '3:4'] }).notNull(),
 	status: text('status', { enum: ['draft', 'posted', 'capacity_set', 'closed'] }).notNull(),
 	show_price: bool('show_price'),
+	title: text('title'), // collage title for this post; null = Settings default
+	tagline: text('tagline'), // collage tagline for this post; null = Settings default
 });
 export const menu_items = sqliteTable('menu_items', {
 	...sync,
