@@ -10,7 +10,7 @@ export interface CaptionItem {
 	isHighlight: boolean;
 }
 
-/** Editable Taglish template. Placeholders: {weekday} {date} {business} {cutoff} / {name} {star} {price}. */
+/** Editable Taglish template. Placeholders: {weekday} {date} {business} / {name} {star} {price}. */
 export interface CaptionTemplate {
 	header: string;
 	item: string;
@@ -29,7 +29,6 @@ export interface CaptionInput {
 	template?: CaptionTemplate;
 	showPrice?: boolean;
 	business: string;
-	cutoff?: string;
 }
 
 export function fill(tpl: string, vars: Record<string, string>): string {
@@ -50,7 +49,7 @@ export function sortForMenu<T extends CaptionItem>(items: T[]): T[] {
 export function buildCaption(input: CaptionInput): string {
 	const tpl = input.template ?? DEFAULT_TEMPLATE;
 	const showPrice = input.showPrice ?? true;
-	const vars = { weekday: weekday(input.deliveryDate), date: longDate(input.deliveryDate), business: input.business, cutoff: input.cutoff ?? '' };
+	const vars = { weekday: weekday(input.deliveryDate), date: longDate(input.deliveryDate), business: input.business };
 	const line = (i: CaptionItem) => {
 		const l = fill(tpl.item, { name: i.name, star: i.isBestSeller ? ' ★' : '', price: peso(i.price) });
 		return showPrice ? l : l.replace(/\s*[–-]\s*₱[\d,.]+/, '');

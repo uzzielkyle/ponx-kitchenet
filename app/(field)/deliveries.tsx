@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { Check, Truck } from 'lucide-react-native';
+import { Check, Phone, Truck } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -13,6 +13,7 @@ import { METHODS, type Method } from '@/db/repos/payments';
 import { balanceSnapshot } from '@/sync/service';
 import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
+import { lineCharge } from '@/domain/ledger';
 import { notify } from '@/platform/dialog';
 import { toManilaInput } from '@/domain/dates';
 
@@ -27,21 +28,24 @@ export default function Deliveries() {
 	const snap = balanceSnapshot();
 
 	const orders = useMemo(() => {
-		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; lines: string[] }>();
+		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; address: string | null; phone: string | null; lines: string[]; amount: number }>();
 		for (const r of rows) {
-			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', lines: [] };
+			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', address: r.address, phone: r.phone, lines: [], amount: 0 };
 			if (r.line && r.item) o.lines.push(`${r.line.filled_qty ?? r.line.qty} × ${r.item}`);
+			if (r.line) o.amount += lineCharge(r.line);
 			m.set(r.order.id, o);
 		}
 		return [...m.values()];
 	}, [rows]);
 	const delivered = new Set(events.map((e) => e.order_id));
-	/** Main's balance at last sync, minus what this phone collected since Main last received its payments. */
-	const due = (cid: string | null) => {
+	/** Previous balance (Main's, at last sync, without these deliveries) − what this phone collected since Main got it. */
+	const prev = (cid: string | null) => {
 		if (!cid) return 0;
 		const since = pays.filter((p) => p.payment.customer_id === cid && p.payment.seq > snap.mainAck).reduce((t, p) => t + p.payment.amount, 0);
 		return (snap.balances[cid] ?? 0) - since;
 	};
+	/** Total to collect from this customer: previous balance + all their deliveries on this phone. */
+	const due = (cid: string | null) => prev(cid) + orders.filter((o) => o.customerId === cid).reduce((t, o) => t + o.amount, 0);
 
 	const save = (o: (typeof orders)[number]) => {
 		try {
@@ -57,6 +61,7 @@ export default function Deliveries() {
 			{snap.at ? <Txt variant="caption" className="text-muted">Balances as of last sync {toManilaInput(snap.at).slice(11)}</Txt> : null}
 			{orders.map((o) => {
 				const d = due(o.customerId);
+				const p = prev(o.customerId) + orders.filter((x) => x.customerId === o.customerId && x.id !== o.id).reduce((t, x) => t + x.amount, 0);
 				const done = delivered.has(o.id);
 				return (
 					<Card key={o.id} className="gap-2">
@@ -64,9 +69,13 @@ export default function Deliveries() {
 							<Txt variant="heading">{o.customer}</Txt>
 							<Txt variant="caption" className="text-muted">{o.number}</Txt>
 						</View>
+						{o.address ? <Txt className="text-muted">{o.address}</Txt> : null}
+						{o.phone ? <Button variant="tertiary" icon={Phone} label={`Call ${o.phone}`} onPress={() => Linking.openURL(`tel:${o.phone}`)} /> : null}
 						{o.lines.map((l, i) => <Txt key={i}>{l}</Txt>)}
+						<View className="flex-row justify-between"><Txt className="text-muted">This order</Txt><Money>{peso(o.amount)}</Money></View>
+						{p !== 0 ? <View className="flex-row justify-between"><Txt className="text-muted">{p > 0 ? 'Previous utang' : 'Credit'}</Txt><Money>{peso(Math.abs(p))}</Money></View> : null}
 						<View className="flex-row justify-between items-center">
-							<Txt className="text-muted">To collect</Txt>
+							<Txt variant="heading">To collect</Txt>
 							<Money className={d > 0 ? 'text-danger-ink' : 'text-success-ink'}>{d > 0 ? peso(d) : 'Nothing due'}</Money>
 						</View>
 						{open === o.id ? (

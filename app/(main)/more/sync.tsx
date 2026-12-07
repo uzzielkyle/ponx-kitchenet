@@ -18,18 +18,19 @@ export default function MainSync() {
 	const c = useColors();
 	const [events, setEvents] = useState<MainEvent[]>([]);
 	const [host, setHost] = useState<{ lan: LanInfo | null; nearby: boolean; problems: string[] } | null>(null);
-	const [mode, setMode] = useState<'live' | 'qr'>('live');
+	const [mode, setMode] = useState<'live' | 'qr'>('qr');
 	const [collector] = useState(() => new QrCollector());
 	const [progress, setProgress] = useState('');
 	const [reply, setReply] = useState<string[] | null>(null);
 	const push = (e: MainEvent) => setEvents((xs) => [e, ...xs].slice(0, 20));
 
 	useEffect(() => {
+		if (mode !== 'live') return; // Nearby/LAN only start (and ask permissions) when chosen
 		let stop: (() => void) | null = null;
 		let live = true;
 		startMainHosting(push).then((h) => { if (live) { stop = h.stop; setHost(h); } else h.stop(); }, (e: Error) => push({ at: new Date().toISOString(), ok: false, text: e.message }));
-		return () => { live = false; stop?.(); };
-	}, []);
+		return () => { live = false; stop?.(); setHost(null); };
+	}, [mode]);
 
 	const onScan = (text: string) => {
 		try {
@@ -45,11 +46,7 @@ export default function MainSync() {
 
 	return (
 		<Screen title="Sync">
-			<Txt className="text-muted">Keep this screen open. Field phones sync by tapping “Sync now”.</Txt>
-			<View className="flex-row gap-2">
-				<Button className="flex-1" small variant={mode === 'live' ? 'primary' : 'secondary'} label="Nearby / LAN" onPress={() => setMode('live')} />
-				<Button className="flex-1" small variant={mode === 'qr' ? 'primary' : 'secondary'} icon={ScanLine} label="QR codes" onPress={() => { setMode('qr'); setReply(null); setProgress(''); }} />
-			</View>
+			<Txt className="text-muted">{mode === 'qr' ? 'On the Field phone tap Sync with QR. Scan its codes here, then let it scan the reply.' : 'Keep this screen open while the Field phone syncs.'}</Txt>
 			{mode === 'live' ? (
 				<>
 					<Card className="gap-2">
@@ -70,7 +67,6 @@ export default function MainSync() {
 				</>
 			) : reply === null ? (
 				<Card className="gap-2">
-					<Txt>On the Field phone tap Sync now → Use QR codes, then scan its codes here.</Txt>
 					<Scanner onScan={onScan} />
 					{progress ? <Txt variant="label">{progress}</Txt> : null}
 				</Card>
@@ -83,6 +79,9 @@ export default function MainSync() {
 					<Button variant="secondary" label="Done" onPress={() => { setReply(null); setProgress(''); }} />
 				</Card>
 			)}
+			{mode === 'qr'
+				? <Button variant="tertiary" label="Other ways (Nearby / LAN)" onPress={() => setMode('live')} />
+				: <Button variant="tertiary" icon={ScanLine} label="Back to QR codes" onPress={() => { setMode('qr'); setReply(null); setProgress(''); }} />}
 			<SectionTitle>Recent syncs</SectionTitle>
 			{events.length === 0 ? <Txt className="text-muted">None yet.</Txt> : events.map((e, i) => (
 				<Txt key={i} variant="caption" className={e.ok ? 'text-text' : 'text-danger-ink'}>{toManilaInput(e.at).slice(11)} · {e.text}</Txt>

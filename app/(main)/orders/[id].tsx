@@ -106,9 +106,9 @@ export default function OrderEdit() {
 				const pay = ledger?.orders.get(existing.order.id);
 				return (
 					<View className="gap-2 mt-4">
-						{pay ? <Chip status={pay.status} label={pay.status === 'paid' ? 'Paid' : pay.status === 'partial' ? `Partial · ${peso(pay.charge - pay.paid)} left` : 'Unpaid'} /> : null}
+						{pay ? <Chip status={pay.status} label={pay.status === 'paid' ? 'Paid' : pay.status === 'partial' ? `Partial · ${peso(pay.charge - pay.paid)} left` : 'Unpaid'} /> : existing.order.status === 'open' ? <Txt variant="caption" className="text-muted">Not delivered yet. It counts as utang once delivered.</Txt> : null}
 						<Button variant="secondary" icon={Share2} label="Share order slip" onPress={() => shareReceipt(orderSlip(existing.order.id, existing.customer, ledger)).catch((e: unknown) => notify('Could not share', String(e)))} />
-						{pay && pay.status !== 'paid' ? <Button variant="secondary" icon={HandCoins} label="Record bayad" onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} /> : null}
+						{!pay || pay.status !== 'paid' ? <Button variant="secondary" icon={HandCoins} label="Record bayad" onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} /> : null}
 					</View>
 				);
 			})() : null}

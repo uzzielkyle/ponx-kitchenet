@@ -8,6 +8,7 @@ import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Chip, Field, SectionTitle } from '@/ui/bits';
 import { useLedger } from '@/ui/useLedger';
+import { ContactCard } from '@/ui/ContactCard';
 import { customersQuery } from '@/db/repos/customers';
 import { adjustBalance, mergeCustomers } from '@/db/repos/payments';
 import { orderSlip, shareReceipt } from '@/services/receipts';
@@ -49,6 +50,7 @@ export default function CustomerLedger() {
 				<Txt variant="display" className={balance > 0 ? 'text-danger-ink' : balance < 0 ? 'text-success-ink' : ''} style={{ fontVariant: ['tabular-nums'] }}>{peso(Math.abs(balance))}</Txt>
 				{l ? <Txt variant="caption" className="text-muted">Orders {peso(l.charges)} · Paid {peso(l.payments)}{l.adjustments ? ` · Adjusted ${peso(l.adjustments)}` : ''}</Txt> : null}
 			</Card>
+			<ContactCard key={`${c.id}:${c.updated_at}`} customer={c} />
 			{lastOrder ? <Button variant="secondary" icon={Share2} label={`Share order slip ${lastOrder.number}`} onPress={() => shareReceipt(orderSlip(lastOrder.id, c.name, l)).catch((e: unknown) => notify('Could not share', String(e)))} /> : null}
 
 			<SectionTitle>Timeline</SectionTitle>

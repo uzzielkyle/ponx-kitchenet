@@ -34,10 +34,10 @@ test('caption: hides prices when showPrice is false', () => {
 
 test('caption: custom template and unknown placeholders survive', () => {
 	assert.equal(fill('{a}-{zz}', { a: 'x' }), 'x-{zz}');
-	const c = buildCaption({ ...base, template: { header: 'Menu {date}', item: '- {name} {price}', footer: 'Order until {cutoff}' }, cutoff: '8 PM' });
+	const c = buildCaption({ ...base, template: { header: 'Menu {date}', item: '- {name} {price}', footer: 'Salamat {business}' } });
 	assert.match(c, /^Menu December 8/);
 	assert.match(c, /- Adobo ₱120/);
-	assert.match(c, /Order until 8 PM$/);
+	assert.match(c, /Salamat Ponx's KitcheNet$/);
 });
 
 test('captions per page include only that page\'s items', () => {

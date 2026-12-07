@@ -1,6 +1,6 @@
 import { and, eq, getTableColumns, gt, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client';
-import { devices, menus, order_lines, orders, payments, peer_cursors, syncTables } from '../db/schema';
+import { delivery_events, devices, menus, order_lines, orders, payments, peer_cursors, syncTables } from '../db/schema';
 import { getSetting } from '../db/repos/settings';
 import { allCustomersQuery, ledgerOrderRowsQuery, toLedgerInput } from '../db/repos/ledger';
 import { correctionsQuery } from '../db/repos/payments';
@@ -69,17 +69,22 @@ export function sqliteStore(): SyncStore & SliceSource {
 				.where(and(eq(orders.origin_device_id, selfId), eq(orders.source, 'online'), eq(orders.assigned_field_id, fieldId), sql`${menus.delivery_date} >= ${sliceMinDate()}`, isNull(orders.deleted_at), ne(orders.status, 'cancelled')))
 				.all().map((r) => r.id);
 		},
+		/**
+		 * Per customer of this phone's deliveries: balance WITHOUT those deliveries ("previous balance").
+		 * The Field phone adds each delivery's own amount, so the total is right before and after delivery.
+		 */
 		balances(fieldId) {
-			const ids = this.scopeOrders(fieldId);
-			if (!ids.length) return {};
-			const input = toLedgerInput(ledgerOrderRowsQuery().all(), db.select().from(payments).where(isNull(payments.deleted_at)).all(), correctionsQuery().all(), allCustomersQuery().all());
+			const ids = new Set(this.scopeOrders(fieldId));
+			if (!ids.size) return {};
+			const marked = new Set(db.select({ id: delivery_events.order_id }).from(delivery_events).where(isNull(delivery_events.deleted_at)).all().map((e) => e.id));
+			const input = toLedgerInput(ledgerOrderRowsQuery().all(), db.select().from(payments).where(isNull(payments.deleted_at)).all(), correctionsQuery().all(), allCustomersQuery().all(), marked);
 			const L = buildLedgers(input);
 			const canon = canonicalizer(input.customers, input.corrections);
 			const out: Record<string, number> = {};
-			for (const id of ids) {
-				const o = get('orders', id);
-				const cid = o?.customer_id ? String(o.customer_id) : null;
-				if (cid) out[cid] = L.get(canon(cid))?.balance ?? 0;
+			for (const o of input.orders) {
+				if (!ids.has(o.id) || o.customerId in out) continue;
+				const counted = input.orders.filter((x) => ids.has(x.id) && x.delivered && !x.cancelled && canon(x.customerId) === canon(o.customerId)).reduce((t, x) => t + x.charge, 0);
+				out[o.customerId] = (L.get(canon(o.customerId))?.balance ?? 0) - counted;
 			}
 			return out;
 		},

@@ -32,7 +32,7 @@ export const myPaymentsQuery = (fieldId: string) =>
 
 /** Main orders assigned here (read-only copies) with lines and customer. */
 export const deliveriesQuery = (mainId: string) =>
-	db.select({ order: orders, line: order_lines, customer: customers.name, item: dishes.name }).from(orders)
+	db.select({ order: orders, line: order_lines, customer: customers.name, address: customers.address, phone: customers.phone, item: dishes.name }).from(orders)
 		.leftJoin(order_lines, and(eq(order_lines.order_id, orders.id), isNull(order_lines.deleted_at)))
 		.leftJoin(menu_items, eq(menu_items.id, order_lines.menu_item_id))
 		.leftJoin(dishes, eq(dishes.id, menu_items.dish_id))
@@ -46,7 +46,6 @@ export type PayMode = 'paid' | 'partial' | 'utang';
 export interface SaleInput {
 	menuId: string;
 	cart: { menuItemId: string; qty: number; price: number }[];
-	remaining: Record<string, number>;
 	name: string;
 	mode: PayMode;
 	method: Method;
@@ -54,11 +53,10 @@ export interface SaleInput {
 	reference: string;
 }
 
-/** Walk-in sale from this phone's allocation: order + lines (+ payment), one transaction. */
+/** Walk-in sale: order + lines (+ payment), one transaction. No serving limit: Main compares with what it gave at audit. */
 export function recordSale(s: SaleInput): { orderId: string; number: string } {
 	const lines = s.cart.filter((c) => c.qty > 0);
 	if (!lines.length) throw new Error('Cart is empty');
-	for (const l of lines) if (l.qty > (s.remaining[l.menuItemId] ?? 0)) throw new Error('Not enough servings left');
 	const total = lines.reduce((t, l) => t + l.qty * l.price, 0);
 	const name = s.name.trim();
 	if (s.mode !== 'paid' && !name) throw new Error('Enter the customer name for partial or utang');

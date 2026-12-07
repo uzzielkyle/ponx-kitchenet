@@ -144,3 +144,12 @@ Known gaps / decisions:
 **Look and feel**
 - Light/dark on device; Field +2px type and 56px targets; adaptive and monochrome icon; splash.
 - Performance: the P1 "menu posted in under 3 minutes" timing; ledger recompute with a few thousand orders.
+
+## Owner decisions, 2026-12-08 (questions doc: https://claude.ai/artifact/GwCDHencULjUVe2hGFvqbU) — done
+- An order counts toward utang only once it is delivered (status delivered, or a Field delivery mark), at the filled quantity. Money paid before delivery waits as credit. Undelivered order slips show the current balance as "previous".
+- Field phones sell without a limit. The servings Mom gives are a guide ("sold 12 · brought 10"), and Audit shows "more than given" or "not sold".
+- The Field delivery card shows this order, the previous utang or credit, and the total to collect. Main sends each customer's balance without this phone's deliveries; the phone adds them.
+- No order cutoff anywhere (setup, settings, caption, collage footer).
+- Customers have an optional address and phone (migration `0001_customer_contact`). They are edited on the customer screen by the owning phone. Field delivery cards show the address and a Call button.
+- QR is the main sync on both phones. Nearby and LAN are under "Other ways"; Main only starts them (and asks for permissions) when chosen.
+- Demo data is in dev builds only.

@@ -20,7 +20,7 @@ import type { Aspect } from '@/domain/layout';
 
 export default function Settings() {
 	const s0 = allSettings();
-	const [f, setF] = useState({ business_name: s0.business_name ?? '', page_name: s0.page_name ?? '', contact_no: s0.contact_no ?? '', order_cutoff: s0.order_cutoff ?? '' });
+	const [f, setF] = useState({ business_name: s0.business_name ?? '', page_name: s0.page_name ?? '', contact_no: s0.contact_no ?? '' });
 	const [aspect, setAspect] = useState<Aspect>((s0.default_aspect as Aspect) ?? '1:1');
 	const [tpl, setTpl] = useState(getTemplate());
 	const [pin, setPin] = useState({ old: '', next: '' });
@@ -69,13 +69,12 @@ export default function Settings() {
 			<Field label="Business name" value={f.business_name} onChangeText={(v) => setF({ ...f, business_name: v })} />
 			<Field label="Facebook page name" value={f.page_name} onChangeText={(v) => setF({ ...f, page_name: v })} />
 			<Field label="Contact number" value={f.contact_no} onChangeText={(v) => setF({ ...f, contact_no: v })} keyboardType="phone-pad" />
-			<Field label="Order cutoff" value={f.order_cutoff} onChangeText={(v) => setF({ ...f, order_cutoff: v })} />
 			<Txt variant="label">Default collage shape</Txt>
 			<Segmented value={aspect} onChange={setAspect} options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
 			{link('Categories', LayoutGrid, '/(main)/more/settings/categories')}
 
 			<SectionTitle right={<Button small variant="tertiary" label="Reset" onPress={() => setTpl(DEFAULT_TEMPLATE)} />}>Caption template</SectionTitle>
-			<Txt variant="caption" className="text-muted">Use {'{weekday}'} {'{date}'} {'{business}'} {'{cutoff}'}; dish lines use {'{name}'} {'{star}'} {'{price}'}.</Txt>
+			<Txt variant="caption" className="text-muted">Use {'{weekday}'} {'{date}'} {'{business}'}; dish lines use {'{name}'} {'{star}'} {'{price}'}.</Txt>
 			<Field label="Greeting" value={tpl.header} onChangeText={(header) => setTpl({ ...tpl, header })} multiline />
 			<Field label="Dish line" value={tpl.item} onChangeText={(item) => setTpl({ ...tpl, item })} />
 			<Field label="Closing" value={tpl.footer} onChangeText={(footer) => setTpl({ ...tpl, footer })} multiline />

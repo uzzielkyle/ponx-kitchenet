@@ -36,7 +36,7 @@ export default function Preview() {
 	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect) : []), [rows, menu]);
 	const variant = variants.find((v) => v.id === variantId) ?? variants[0];
 	const captions = useMemo(() => menu && variant ? buildCaptions({
-		deliveryDate: menu.delivery_date, showPrice: menu.show_price, business: s.business_name ?? "Ponx's KitcheNet", cutoff: s.order_cutoff,
+		deliveryDate: menu.delivery_date, showPrice: menu.show_price, business: s.business_name ?? "Ponx's KitcheNet",
 		template: getTemplate(),
 		items: rows.map((r) => ({ id: r.id, name: r.name, price: r.price, categoryName: r.category_name, categoryOrder: r.category_order, isBestSeller: r.is_best_seller, isHighlight: r.is_highlight })),
 	}, variant.pages.map(pageIds)) : null, [menu, variant, rows, s]);
@@ -55,7 +55,7 @@ export default function Preview() {
 			const { renderCollage } = await import('@/render/collage');
 			const out = await renderCollage(variant.pages, {
 				aspect: menu.aspect, deliveryDate: menu.delivery_date, showPrice: menu.show_price,
-				pageName: s.page_name ?? '', contact: s.contact_no ?? '', cutoff: s.order_cutoff ?? '',
+				pageName: s.page_name ?? '', contact: s.contact_no ?? '',
 				photos: new Map(rows.map((r) => [r.id, photoUri(r.photo_path)])),
 			});
 			if (live) setResult({ key, images: out });

@@ -5,6 +5,7 @@ import { createOrder, setOrderStatus } from './orders';
 import { saveCooked } from './capacity';
 import { recordPayment } from './payments';
 import { addFieldPhone } from './fields';
+import { customersQuery, setCustomerContact } from './customers';
 import { addDays, fromManilaInput, todayManila } from '../../domain/dates.ts';
 
 // [name, category, price ₱, best seller]
@@ -20,7 +21,7 @@ const at = (date: string, hhmm: string) => fromManilaInput(`${date} ${hhmm}`) ??
 
 /** Fills a fresh phone with a realistic Main setup: yesterday (done, some utang), today (cooked, kulang, Field allocation), tomorrow (draft). PIN 1234. */
 export function seedDemo(): void {
-	setupMain({ business: "Ponx's KitcheNet", pageName: "Ponx's KitcheNet", contact: '0917 123 4567', cutoff: '8 PM', pin: '1234' });
+	setupMain({ business: "Ponx's KitcheNet", pageName: "Ponx's KitcheNet", contact: '0917 123 4567', pin: '1234' });
 	const cats = new Map(categoriesQuery().all().map((c) => [c.name, c.id]));
 	const dish = new Map(DISHES.map(([name, cat, price, best]) => [name, saveDish(null, { name, category_id: cats.get(cat)!, default_price: price * 100, is_best_seller: best, photo_path: null, notes: null })]));
 	const papa = addFieldPhone('Papa').field_id;
@@ -70,6 +71,12 @@ export function seedDemo(): void {
 	const cooked: Record<string, [number, number]> = { 'Chicken Adobo': [12, 3], 'Pork Sinigang': [8, 3], 'Beef Kaldereta': [6, 2], 'Leche Flan': [8, 3], 'Iced Tea': [15, 5], 'Extra Rice': [20, 0] };
 	saveCooked(tm.id, [...tm.items].map(([name, id]) => ({ menuItemId: id, capacity: cooked[name]![0], allocations: { [papa]: cooked[name]![1] } })));
 	pay(PEOPLE[7]!, 480, 'gcash', today, '08:15');
+
+	// A few customers with optional contact details.
+	const byName = new Map(customersQuery().all().map((c) => [c.name, c.id]));
+	setCustomerContact(byName.get(PEOPLE[6]!)!, 'Blk 4 Lot 12, Mabini St., near the chapel', '0917 555 0144');
+	setCustomerContact(byName.get(PEOPLE[8]!)!, '2F Villanueva Bldg., Rizal Ave.', '');
+	setCustomerContact(byName.get(PEOPLE[0]!)!, '', '0998 555 0123');
 
 	// Tomorrow: draft menu.
 	const t2 = addDays(today, 1);

@@ -63,7 +63,7 @@ Personality: **homey + premium**. Warm, calm, uncluttered. Purple is reserved fo
 - Header: horizontal logo lockup left; "Menu for {weekday}, {date}" right (Title, 700); page "n/N" muted.
 - Section headings: uppercase, 700, letter-spacing 1.5px.
 - Tiles: photo radius 24, name 600 two-line max with ellipsis, price pill below. Placeholder photo: primary-tint with the chef-hat mark in purple at 30% opacity.
-- Footer: muted caption — page name · contact · "Order until {cutoff}".
+- Footer: muted caption — page name · contact. (No order cutoff — owner decision 2026-12-08.)
 - Receipts: stacked lockup top, "Order Slip" / "Acknowledgment Receipt" title, tabular amounts right-aligned, footer "Not an official receipt. Salamat po! 💜".
 
 ## 8. Voice

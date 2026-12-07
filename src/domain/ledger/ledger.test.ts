@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { balanceBefore, buildLedgers, canonicalizer, customerStatus, lineCharge, utangList, type LCorrection, type LOrder, type LPayment } from './index.ts';
 
 const day = (d: number, h = 10) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
-const o = (id: string, cust: string, d: number, charge: number, cancelled = false): LOrder => ({ id, customerId: cust, at: day(d), number: id, charge, cancelled });
+const o = (id: string, cust: string, d: number, charge: number, cancelled = false, delivered = true): LOrder => ({ id, customerId: cust, at: day(d), number: id, charge, cancelled, delivered });
 const p = (id: string, cust: string, d: number, amount: number, orderId: string | null = null, h = 12): LPayment => ({ id, customerId: cust, orderId, amount, at: day(d, h), number: id, method: 'cash' });
 const base = { corrections: [] as LCorrection[], customers: [] };
 
@@ -66,4 +66,17 @@ test('balanceBefore gives the previous balance for an order slip', () => {
 	const c = buildLedgers({ ...base, orders: [o('1', 'c', 1, 5000), o('2', 'c', 3, 3000)], payments: [p('x', 'c', 2, 2000)] }).get('c')!;
 	assert.equal(balanceBefore(c, '2'), 3000);
 	assert.equal(balanceBefore(c, '1'), 0);
+});
+
+test('orders count toward utang only once delivered; money paid before delivery waits as credit', () => {
+	const L = buildLedgers({
+		orders: [o('o1', 'c', 1, 30000), o('o2', 'c', 2, 20000, false, false)],
+		payments: [{ id: 'p1', customerId: 'c', orderId: 'o2', amount: 20000, at: day(2), number: 'p1', method: 'cash' }],
+		corrections: [], customers: [],
+	}).get('c')!;
+	assert.equal(L.charges, 30000);
+	assert.equal(L.balance, 10000);
+	assert.equal(L.orders.has('o2'), false);
+	assert.equal(L.orders.get('o1')?.status, 'partial');
+	assert.equal(balanceBefore(L, 'o2'), 10000, 'slip for the undelivered order shows the current balance as previous');
 });

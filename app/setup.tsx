@@ -15,7 +15,7 @@ import { confirm, notify } from '@/platform/dialog';
 
 export default function Setup() {
 	const [step, setStep] = useState<'pick' | 'main'>('pick');
-	const [f, setF] = useState({ business: "Ponx's KitcheNet", pageName: "Ponx's KitcheNet", contact: '', cutoff: '8 PM', pin: '', pin2: '' });
+	const [f, setF] = useState({ business: "Ponx's KitcheNet", pageName: "Ponx's KitcheNet", contact: '', pin: '', pin2: '' });
 	const refresh = useApp((s) => s.refresh);
 	const c = useColors();
 	const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
@@ -59,7 +59,6 @@ export default function Setup() {
 			<Field label="Business name" value={f.business} onChangeText={set('business')} />
 			<Field label="Facebook page name" value={f.pageName} onChangeText={set('pageName')} hint="Shown in the collage footer" />
 			<Field label="Contact number" value={f.contact} onChangeText={set('contact')} keyboardType="phone-pad" placeholder="0917 123 4567" />
-			<Field label="Order cutoff" value={f.cutoff} onChangeText={set('cutoff')} hint='Shown as "Order until 8 PM"' />
 			<Field label="PIN (4–6 digits)" value={f.pin} onChangeText={set('pin')} keyboardType="number-pad" secureTextEntry maxLength={6} hint="Needed to change role or restore a backup" />
 			<Field label="Repeat PIN" value={f.pin2} onChangeText={set('pin2')} keyboardType="number-pad" secureTextEntry maxLength={6} />
 		</Screen>

@@ -1,10 +1,11 @@
-/** What a line charges: filled qty once cooked counts are set, else the ordered qty (expected charge). */
+/** What a line charges once delivered: filled qty when cooked counts are set, else the ordered qty. */
 export const lineCharge = (l: { qty: number; filled_qty: number | null; unit_price: number }) => (l.filled_qty ?? l.qty) * l.unit_price;
 
 export const hasKulang = (lines: { qty: number; filled_qty: number | null; resolution: string | null }[]) =>
 	lines.some((l) => l.filled_qty !== null && l.filled_qty < l.qty && !l.resolution);
 
-export interface LOrder { id: string; customerId: string; at: string; number: string; charge: number; cancelled: boolean }
+/** `delivered`: only delivered orders count toward utang (decided 2026-12-08); before that they are expected, not owed. */
+export interface LOrder { id: string; customerId: string; at: string; number: string; charge: number; cancelled: boolean; delivered: boolean }
 export interface LPayment { id: string; customerId: string; orderId: string | null; amount: number; at: string; number: string; method: string }
 export interface LCorrection { id: string; targetTable: string; targetId: string; kind: 'void' | 'adjust' | 'merge'; amount: number | null; intoId: string | null; at: string; reason: string | null }
 export interface LCustomer { id: string; name: string; mergedIntoId: string | null }
@@ -45,7 +46,7 @@ export interface LedgerInput { orders: LOrder[]; payments: LPayment[]; correctio
 export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 	const canon = canonicalizer(input.customers, input.corrections);
 	const voided = new Set(input.corrections.filter((c) => c.kind === 'void').map((c) => `${c.targetTable}:${c.targetId}`));
-	const orders = input.orders.filter((o) => !o.cancelled && !voided.has(`orders:${o.id}`)).map((o) => ({ ...o, customerId: canon(o.customerId) }));
+	const orders = input.orders.filter((o) => o.delivered && !o.cancelled && !voided.has(`orders:${o.id}`)).map((o) => ({ ...o, customerId: canon(o.customerId) }));
 	const payments = input.payments.filter((p) => !voided.has(`payments:${p.id}`)).map((p) => ({ ...p, customerId: canon(p.customerId) }));
 	const adjusts = input.corrections.filter((c) => c.kind === 'adjust' && c.targetTable === 'customers' && c.amount && !voided.has(`corrections:${c.id}`))
 		.map((c) => ({ ...c, customerId: canon(c.targetId) }));
@@ -109,5 +110,6 @@ export function utangList(ledgers: Map<string, CustomerLedger>): CustomerLedger[
 export function balanceBefore(l: CustomerLedger | undefined, orderRef: string): number {
 	if (!l) return 0;
 	const i = l.timeline.findIndex((e) => e.kind === 'order' && e.ref === orderRef);
-	return i <= 0 ? 0 : l.timeline[i - 1]!.running;
+	if (i < 0) return l.balance; // not delivered yet: everything owed so far comes before it
+	return i === 0 ? 0 : l.timeline[i - 1]!.running;
 }

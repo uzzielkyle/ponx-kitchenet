@@ -30,7 +30,7 @@ No backend, cloud SDK, auth service, or analytics.
 
 ```
 settings(key, value)   -- role, device_id, device_label, main_id, pair_key (Field phone), pin_hash,
-                       -- business_name, page_name, contact_no, order_cutoff, logo_path, caption templates, default_aspect, last_backup_at
+                       -- business_name, page_name, contact_no, logo_path, caption templates, default_aspect, last_backup_at
 devices(id, label, role, pair_key, paired_at, revoked_at)     -- Main only
 peer_cursors(peer_id, last_seq_received, last_seq_acked)
 categories(id, name, sort_order, tier 'main'|'side', show_in_collage, is_addon)   -- seed: Ulam, Rice Meals, Dessert, Drinks, Add-ons
@@ -86,7 +86,7 @@ Dishes grouped by category, with search. Each card shows the photo, name, price,
 Pick the date (default: tomorrow), then tap dishes to add them, or copy a previous menu. Per item: a price override and **Highlight** (max 3). Choose the aspect. A live preview shows the pages and caption. Share saves the PNGs and opens the share sheet; Copy caption copies it. Then mark the menu `posted`.
 
 ### 5.3 Collage layout engine (`src/domain/layout`, implemented + tested)
-- Canvas 1080×1080 or 1080×1440; header (logo, "Menu for {date}", page n/N) and footer (page name · contact · "Order until {cutoff}") from Settings. 3:4 keeps content out of top/bottom 5%.
+- Canvas 1080×1080 or 1080×1440; header (logo, "Menu for {date}", page n/N) and footer (page name · contact; no order cutoff — owner decision 2026-12-08) from Settings. 3:4 keeps content out of top/bottom 5%.
 - **Highlights:** 1–3 dishes marked Highlight appear big, stacked in a **left column on page 1** (~40% width); they are not repeated in their sections.
 - **Sections with headings** (ULAM, RICE MEALS, …) in category order; best sellers first in each section, then name.
 - **Tile tiers:** categories are `main` (target 300px tiles) or `side` (target 210px). Tiles may shrink to 150px to fit more; shrinking costs a penalty.

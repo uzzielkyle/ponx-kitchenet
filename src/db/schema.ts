@@ -75,6 +75,8 @@ export const customers = sqliteTable('customers', {
 	name: text('name').notNull(),
 	name_normalized: text('name_normalized').notNull(),
 	merged_into_id: text('merged_into_id'),
+	address: text('address'), // optional
+	phone: text('phone'), // optional
 });
 export const corrections = sqliteTable('corrections', {
 	...sync,

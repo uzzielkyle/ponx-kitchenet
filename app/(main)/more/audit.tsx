@@ -50,11 +50,11 @@ export default function Audit() {
 			<Txt variant="caption" className="text-muted">Only what this Field phone has synced shows here. Sync first.</Txt>
 			{s ? (
 				<>
-					<SectionTitle>Sales vs allocation</SectionTitle>
+					<SectionTitle>Sold vs given</SectionTitle>
 					{s.items.filter((i) => i.allocated || i.sold).map((i) => (
 						<Card key={i.menuItemId} className="flex-row justify-between items-center">
 							<Txt variant="heading" className="flex-1">{i.name}</Txt>
-							<Txt style={{ fontVariant: ['tabular-nums'] }} className={i.sold > i.allocated ? 'text-danger-ink' : ''}>{i.sold}/{i.allocated} sold · {i.unsold} unsold</Txt>
+							<Txt style={{ fontVariant: ['tabular-nums'] }} className={i.sold > i.allocated ? 'text-warning-ink' : ''}>{i.sold} sold of {i.allocated} · {i.sold > i.allocated ? `${i.sold - i.allocated} more than given` : `${i.unsold} not sold`}</Txt>
 						</Card>
 					))}
 					<Card className="flex-row justify-between"><Txt>Walk-in sales</Txt><Money>{peso(s.salesValue)}</Money></Card>

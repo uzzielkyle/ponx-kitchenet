@@ -23,7 +23,7 @@ export default function Summary() {
 			{rows.map((r) => (
 				<Card key={r.id} className="flex-row justify-between items-center">
 					<Txt variant="heading" className="flex-1">{r.name}</Txt>
-					<Txt style={{ fontVariant: ['tabular-nums'] }}>{r.sold} sold · {r.left} left</Txt>
+					<Txt style={{ fontVariant: ['tabular-nums'] }}>{r.sold} sold · brought {r.alloc}</Txt>
 				</Card>
 			))}
 			<Card className="flex-row justify-between"><Txt variant="heading">Walk-in sales</Txt><Money>{peso(salesValue)}</Money></Card>

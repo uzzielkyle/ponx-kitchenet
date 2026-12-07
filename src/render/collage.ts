@@ -10,7 +10,6 @@ export interface CollageInfo {
 	deliveryDate: string;
 	pageName: string;
 	contact: string;
-	cutoff: string;
 	showPrice: boolean;
 	photos: Map<string, string | null>; // layout item id → photo uri
 }
@@ -95,7 +94,7 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 
 		// Footer
 		const ft = page.footer;
-		const parts = [info.pageName, info.contact, info.cutoff ? `Order until ${info.cutoff}` : ''].filter(Boolean).join(' · ');
+		const parts = [info.pageName, info.contact].filter(Boolean).join(' · ');
 		const ff = font(tf[500], 22);
 		c.drawText(parts, ft.x + (ft.w - width(ff, parts)) / 2, ft.y + ft.h / 2 + 8, paint(C.muted), ff);
 

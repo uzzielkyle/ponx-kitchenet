@@ -19,6 +19,7 @@ type Mode = 'idle' | 'busy' | 'lan-scan' | 'qr-show' | 'qr-scan';
 
 export default function FieldSync() {
 	const [mode, setMode] = useState<Mode>('idle');
+	const [other, setOther] = useState(false);
 	const [log, setLog] = useState<string[]>([]);
 	const [pages, setPages] = useState<string[]>([]);
 	const [manual, setManual] = useState('');
@@ -33,7 +34,7 @@ export default function FieldSync() {
 		say(`Synced over ${via}: sent ${r.sent}, received ${r.applied}${r.rejected.length ? `, ${r.rejected.length} refused` : ''}.`);
 	const run = async (fn: () => Promise<void>) => {
 		setMode('busy'); setLog([]);
-		try { await fn(); } catch (e) { say((e as Error).message); say('Try LAN, or use QR codes.'); }
+		try { await fn(); } catch (e) { say((e as Error).message); say('Try QR codes instead.'); }
 		setMode('idle');
 	};
 	const auto = () => run(async () => { const r = await fieldSyncAuto(say); report(r, r.via); });
@@ -73,12 +74,12 @@ export default function FieldSync() {
 	};
 
 	return (
-		<Screen title="Sync" footer={mode === 'idle' || mode === 'busy' ? <Button icon={RefreshCw} label={mode === 'busy' ? 'Syncing…' : 'Sync now'} disabled={mode === 'busy'} onPress={auto} /> : undefined}>
+		<Screen title="Sync" footer={mode === 'idle' || mode === 'busy' ? <Button icon={QrCode} label={mode === 'busy' ? 'Syncing…' : 'Sync with QR'} disabled={mode === 'busy'} onPress={startQr} /> : undefined}>
 			<Card className="gap-1">
 				<Txt variant="heading">{pending ? `${pending} change${pending === 1 ? '' : 's'} not yet with Main` : 'Main has everything from this phone'}</Txt>
 				<Txt className="text-muted">Last sync: {lastAt ? `${toManilaInput(lastAt).replace('T', ' ')} via ${getSetting('last_sync_via')}` : 'never'}</Txt>
 			</Card>
-			<Txt className="text-muted">Open Sync on the Main phone first. Sync now tries Nearby, then the last LAN address.</Txt>
+			<Txt className="text-muted">On the Main phone open More → Sync first. Then tap Sync with QR and show each other the codes.</Txt>
 			{log.map((l, i) => <Txt key={i}>{l}</Txt>)}
 
 			{mode === 'lan-scan' ? (
@@ -106,8 +107,13 @@ export default function FieldSync() {
 				</Card>
 			) : (
 				<View className="gap-2">
-					<Button variant="secondary" icon={Wifi} label="Sync over LAN / hotspot" disabled={mode === 'busy'} onPress={() => { setMode('lan-scan'); setProgress(''); }} />
-					<Button variant="secondary" icon={QrCode} label="Use QR codes" disabled={mode === 'busy'} onPress={startQr} />
+					<Button variant="tertiary" label={other ? 'Hide other ways' : 'Other ways to sync'} onPress={() => setOther(!other)} />
+					{other ? (
+						<>
+							<Button variant="secondary" icon={RefreshCw} label="Nearby (Bluetooth), then last LAN" disabled={mode === 'busy'} onPress={auto} />
+							<Button variant="secondary" icon={Wifi} label="LAN / hotspot" disabled={mode === 'busy'} onPress={() => { setMode('lan-scan'); setProgress(''); }} />
+						</>
+					) : null}
 				</View>
 			)}
 

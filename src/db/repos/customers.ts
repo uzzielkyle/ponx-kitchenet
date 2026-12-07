@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull, notInArray } from 'drizzle-orm';
 import { db, type Tx } from '../client';
 import { corrections, customers } from '../schema';
-import { stampNew } from './stamp';
+import { stampNew, stampUpdate } from './stamp';
+import { getSetting } from './settings';
 import { normalizeName } from '../../domain/names.ts';
 
 export type Customer = typeof customers.$inferSelect;
@@ -28,4 +29,14 @@ export function findOrCreateCustomer(tx: Tx, name: string): string {
 	const s = stampNew(tx);
 	tx.insert(customers).values({ ...s, name: name.trim().replace(/\s+/g, ' '), name_normalized: n }).run();
 	return s.id;
+}
+
+/** Optional address and phone. Only the device that created the customer may edit it. */
+export function setCustomerContact(id: string, address: string, phone: string): void {
+	db.transaction((tx) => {
+		const c = tx.select().from(customers).where(eq(customers.id, id)).get();
+		if (!c) throw new Error('Customer not found');
+		if (c.origin_device_id !== getSetting('device_id', tx)) throw new Error('This name came from a Field phone. Accept or merge it in Audit first.');
+		tx.update(customers).set({ address: address.trim() || null, phone: phone.trim() || null, ...stampUpdate(tx) }).where(eq(customers.id, id)).run();
+	});
 }

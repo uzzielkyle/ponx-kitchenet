@@ -35,7 +35,6 @@ export default function Sell() {
 				menuId: menu.id, name, mode, method, reference: ref,
 				paid: mode === 'partial' ? (parsePeso(paid) ?? 0) : 0,
 				cart: rows.map((x) => ({ menuItemId: x.id, qty: cart[x.id] ?? 0, price: x.price })),
-				remaining: Object.fromEntries(rows.map((x) => [x.id, x.left])),
 			});
 			show(`Sold ${r.number} · ${peso(total)}`);
 			setCart({}); setName(''); setMode('paid'); setPaid(''); setRef('');
@@ -45,7 +44,7 @@ export default function Sell() {
 	return (
 		<Screen title="Sell" footer={<Button label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />}>
 			<MenuPicker menus={menus} current={menu} />
-			{rows.length === 0 ? <Txt className="text-muted">Nothing allocated to this phone yet. Ask Main to set your servings, then sync.</Txt> : null}
+			{rows.length === 0 ? <Txt className="text-muted">This menu has no dishes yet. Sync again later.</Txt> : null}
 			{rows.map((r) => (
 				<Card key={r.id} className="gap-2">
 					<View className="flex-row justify-between items-start gap-2">
@@ -53,8 +52,8 @@ export default function Sell() {
 						<Money>{peso(r.price)}</Money>
 					</View>
 					<View className="flex-row justify-between items-center">
-						<Txt className={r.left ? 'text-muted' : 'text-danger-ink'}>{r.left ? `${r.left} left of ${r.alloc}` : 'Sold out'}</Txt>
-						<Stepper label={r.name} value={cart[r.id] ?? 0} max={r.left} onChange={(v) => setCart({ ...cart, [r.id]: v })} />
+						<Txt className={r.alloc && !r.left ? 'text-warning-ink' : 'text-muted'}>{r.alloc ? `${r.sold} sold · brought ${r.alloc}` : `${r.sold} sold`}</Txt>
+						<Stepper label={r.name} value={cart[r.id] ?? 0} onChange={(v) => setCart({ ...cart, [r.id]: v })} />
 					</View>
 				</Card>
 			))}

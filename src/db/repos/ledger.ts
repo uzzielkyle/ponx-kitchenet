@@ -16,12 +16,13 @@ type OrderRows = Awaited<ReturnType<ReturnType<typeof ledgerOrderRowsQuery>['all
 type CustomerRows = Awaited<ReturnType<ReturnType<typeof allCustomersQuery>['all']>>;
 type CorrectionRow = { id: string; target_table: string; target_id: string; kind: 'void' | 'adjust' | 'merge'; amount: number | null; into_id: string | null; updated_at: string; reason: string | null };
 
-export function toLedgerInput(rows: OrderRows, pays: Payment[], corr: CorrectionRow[], cust: CustomerRows) {
+/** `marked`: order ids a Field phone marked delivered (delivery_events). */
+export function toLedgerInput(rows: OrderRows, pays: Payment[], corr: CorrectionRow[], cust: CustomerRows, marked: Set<string>) {
 	const map = new Map<string, LOrder>();
 	for (const r of rows) {
-		if (!r.order.customer_id) continue; // anonymous walk-ins are paid on the spot
+		if (!r.order.customer_id) continue;
 		let o = map.get(r.order.id);
-		if (!o) map.set(r.order.id, (o = { id: r.order.id, customerId: r.order.customer_id, at: r.order.received_at, number: r.order.number, charge: 0, cancelled: r.order.status === 'cancelled' }));
+		if (!o) map.set(r.order.id, (o = { id: r.order.id, customerId: r.order.customer_id, at: r.order.received_at, number: r.order.number, charge: 0, cancelled: r.order.status === 'cancelled', delivered: r.order.status === 'delivered' || marked.has(r.order.id) }));
 		if (r.line) o.charge += lineCharge(r.line);
 	}
 	return {
