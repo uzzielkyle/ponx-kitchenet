@@ -26,7 +26,7 @@ export default function Glossary() {
 		})).filter((g) => g.items.length);
 	}, [cats, dishes, q, showArchived]);
 
-	const add = () => router.push('/(main)/glossary/new');
+	const add = () => router.push('/(main)/more/glossary/new');
 	return (
 		<Screen title="Glossary" footer={<Button label="Add dish" icon={Plus} onPress={add} />}>
 			<Field label="Search" value={q} onChangeText={setQ} placeholder="Dish name" />
@@ -39,7 +39,7 @@ export default function Glossary() {
 							<SectionTitle>{cat.name}</SectionTitle>
 							<View className="gap-2">
 								{items.map((d) => (
-									<Card key={d.id} onPress={() => router.push({ pathname: '/(main)/glossary/[id]', params: { id: d.id } })} className="p-3">
+									<Card key={d.id} onPress={() => router.push({ pathname: '/(main)/more/glossary/[id]', params: { id: d.id } })} className="p-3">
 										<View className="flex-row items-center gap-3">
 											<DishThumb path={d.photo_path} />
 											<View className="flex-1">

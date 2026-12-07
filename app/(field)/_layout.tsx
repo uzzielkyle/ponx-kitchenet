@@ -20,7 +20,7 @@ export default function FieldLayout() {
 			}}>
 				<Tabs.Screen name="sell" options={{ title: 'Sell', tabBarIcon: ({ focused }) => <TabIcon icon={ShoppingBag} focused={focused} /> }} />
 				<Tabs.Screen name="deliveries" options={{ title: 'Deliver', tabBarIcon: ({ focused }) => <TabIcon icon={Truck} focused={focused} /> }} />
-				<Tabs.Screen name="menu" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon={CalendarDays} focused={focused} /> }} />
+				<Tabs.Screen name="today" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon={CalendarDays} focused={focused} /> }} />
 				<Tabs.Screen name="summary" options={{ title: 'Summary', tabBarIcon: ({ focused }) => <TabIcon icon={ChartBar} focused={focused} /> }} />
 				<Tabs.Screen name="sync" options={{ title: 'Sync', tabBarIcon: ({ focused }) => <TabIcon icon={RefreshCw} focused={focused} /> }} />
 			</Tabs>

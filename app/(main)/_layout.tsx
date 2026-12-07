@@ -20,8 +20,6 @@ export default function MainLayout() {
 			<Tabs.Screen name="bayad" options={{ title: 'Bayad', tabBarIcon: ({ focused }) => <TabIcon icon={HandCoins} focused={focused} /> }} />
 			<Tabs.Screen name="utang" options={{ title: 'Utang', tabBarIcon: ({ focused }) => <TabIcon icon={Wallet} focused={focused} /> }} />
 			<Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: ({ focused }) => <TabIcon icon={Menu} focused={focused} /> }} />
-			<Tabs.Screen name="glossary" options={{ href: null }} />
-			<Tabs.Screen name="settings" options={{ href: null }} />
 		</Tabs>
 	);
 }

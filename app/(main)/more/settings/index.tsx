@@ -53,7 +53,7 @@ export default function Settings() {
 			if (await confirm('Replace all data on this phone?', `Everything here will be replaced by the backup from ${b.createdAt.slice(0, 10)}. This cannot be undone.`, 'Restore')) await b.restore();
 		} catch (e) { notify('Restore failed', String((e as Error).message ?? e)); }
 	};
-	const link = (label: string, Icon: typeof KeyRound, href: '/(main)/settings/categories') => (
+	const link = (label: string, Icon: typeof KeyRound, href: '/(main)/more/settings/categories') => (
 		<Card onPress={() => router.push(href)} className="p-3">
 			<View className="flex-row items-center gap-3">
 				<Icon size={24} color={c.primary} strokeWidth={1.75} />
@@ -72,7 +72,7 @@ export default function Settings() {
 			<Field label="Order cutoff" value={f.order_cutoff} onChangeText={(v) => setF({ ...f, order_cutoff: v })} />
 			<Txt variant="label">Default collage shape</Txt>
 			<Segmented value={aspect} onChange={setAspect} options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
-			{link('Categories', LayoutGrid, '/(main)/settings/categories')}
+			{link('Categories', LayoutGrid, '/(main)/more/settings/categories')}
 
 			<SectionTitle right={<Button small variant="tertiary" label="Reset" onPress={() => setTpl(DEFAULT_TEMPLATE)} />}>Caption template</SectionTitle>
 			<Txt variant="caption" className="text-muted">Use {'{weekday}'} {'{date}'} {'{business}'} {'{cutoff}'}; dish lines use {'{name}'} {'{star}'} {'{price}'}.</Txt>

@@ -21,7 +21,7 @@ export default function Menus() {
 		<Screen title="Menu" footer={<Button label="New menu" icon={Plus} onPress={add} />}>
 			<View className="py-2"><Wordmark /></View>
 			{menus.length > 0 && backupDue() ? (
-				<Card onPress={() => router.push('/(main)/settings')} className="bg-warning-tint border-warning">
+				<Card onPress={() => router.push('/(main)/more/settings')} className="bg-warning-tint border-warning">
 					<View className="flex-row gap-3 items-center">
 						<ShieldAlert size={24} color={c['warning-ink']} strokeWidth={1.75} />
 						<Txt className="flex-1 text-warning-ink">No backup in the last 7 days. Tap to back up now.</Txt>

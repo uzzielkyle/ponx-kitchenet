@@ -7,10 +7,11 @@ import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Field, Wordmark } from '@/ui/bits';
 import { setupMain } from '@/db/repos/device';
+import { seedDemo } from '@/db/repos/demo';
 import { validPin } from '@/domain/pin';
 import { useApp } from '@/state/app';
 import { useColors } from '@/ui/useColors';
-import { notify } from '@/platform/dialog';
+import { confirm, notify } from '@/platform/dialog';
 
 export default function Setup() {
 	const [step, setStep] = useState<'pick' | 'main'>('pick');
@@ -36,6 +37,12 @@ export default function Setup() {
 						<View className="flex-1"><Txt variant="heading">Field phone</Txt><Txt className="text-muted">Deliver, sell walk-in, collect bayad. Scan the pairing QR from the Main phone.</Txt></View>
 					</View>
 				</Card>
+				{__DEV__ ? <Button variant="tertiary" label="Try with demo data" onPress={async () => {
+					if (!(await confirm('Load demo data?', 'Sets this phone up as Main with sample dishes, menus, orders and utang. PIN is 1234. Erase the phone later (Settings) to start for real.', 'Load demo'))) return;
+					seedDemo();
+					refresh();
+					router.replace('/(main)/menu');
+				}} /> : null /* demo data: dev builds only */}
 			</Screen>
 		);
 	}

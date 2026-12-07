@@ -91,7 +91,7 @@ export default function MenuBuilder() {
 
 			<SectionTitle>Add from glossary</SectionTitle>
 			<Field label="Search" value={q} onChangeText={setQ} placeholder="Dish name" />
-			{dishes.length === 0 ? <Button variant="secondary" label="Add dishes to the glossary" onPress={() => router.push('/(main)/glossary/new')} /> : null}
+			{dishes.length === 0 ? <Button variant="secondary" label="Add dishes to the glossary" onPress={() => router.push('/(main)/more/glossary/new')} /> : null}
 			{available.map((d) => (
 				<Card key={d.id} onPress={() => addDishToMenu(menu.id, d.id)} className="p-3">
 					<View className="flex-row items-center gap-3">

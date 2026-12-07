@@ -25,10 +25,9 @@ export function QrPager({ pages, size = 300 }: { pages: string[]; size?: number 
 					<Txt variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{k + 1}/{pages.length}</Txt>
 					<Button small variant="secondary" label="Next" onPress={() => setI((k + 1) % pages.length)} />
 				</View>
-			) : (
-				// Lets emulators (no camera) pair: copy here, paste on the other phone.
-				<Button small variant="tertiary" label="Copy code text" onPress={() => Clipboard.setStringAsync(pages[0] ?? '')} />
-			)}
+			) : null}
+			{/* No camera (emulator, web): copy every page, one per line, and paste on the other phone. */}
+			<Button small variant="tertiary" label="Copy code text" onPress={() => Clipboard.setStringAsync(pages.join('\n'))} />
 		</View>
 	);
 }
