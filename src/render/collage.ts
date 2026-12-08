@@ -1,10 +1,9 @@
 import { ImageFormat, type SkCanvas, type SkImage, type SkFont } from '@shopify/react-native-skia';
 import { canvasHeight, CANVAS, type Aspect, type Page, type Tile } from '../domain/layout/index.ts';
 import type { Pattern, ThemeId } from '../domain/theme/index.ts';
-import { collageThemes, everydayMotifColors, solidLooks, type CollageTheme } from '../theme/tokens';
+import { collageThemes, solidLooks, type CollageTheme } from '../theme/tokens';
 import { peso } from '../domain/money.ts';
 import { loadFaces, loadImage, font, width, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
-import { drawPattern } from './patterns';
 
 export interface CollageInfo {
 	aspect: Aspect;
@@ -31,7 +30,7 @@ function fit(tf: Parameters<typeof font>[0], text: string, max: number, min: num
 
 /**
  * Collage renderer (decided 2026-12-08): square photos, square price tags, occasion themes with a faint
- * background motif, and 7 layout styles (the page's tiles say how each dish is drawn).
+ * plain backgrounds (no motifs), and 8 layout styles (the page's tiles say how each dish is drawn).
  */
 export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{ png: Uint8Array; base64: string }[]> {
 	const tf = await loadFaces();
@@ -41,16 +40,13 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	const W = CANVAS.width, H = canvasHeight(info.aspect);
 	const base = collageThemes[info.theme];
 	const p = info.pattern;
-	const T: CollageTheme = info.theme !== 'plain' ? base
-		: p === 'plum' || p === 'aubergine' || p === 'charcoal' ? solidLooks[p]
-		: { ...base, motif: p, motifColors: everydayMotifColors[p] };
+	const T: CollageTheme = info.theme === 'plain' && p !== 'none' ? solidLooks[p] : base;
 
 	return pages.map((page) => {
 		const s = surface(W, H);
 		const c = s.getCanvas();
 		const x: Ctx = { c, T, tf, info };
 		c.drawRect({ x: 0, y: 0, width: W, height: H }, paint(T.bg));
-		drawPattern(c, T.motif, W, H, T.motifColors, T.accent);
 		drawHeader(x, page, logo);
 
 		page.highlights.forEach((t) => drawOverlay(x, t, imgs.get(t.item.id) ?? null, true));

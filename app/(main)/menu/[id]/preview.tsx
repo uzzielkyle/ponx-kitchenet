@@ -14,7 +14,7 @@ import { menuItemsQuery, menusQuery, toLayoutItems, updateMenu } from '@/db/repo
 import { allSettings } from '@/db/repos/settings';
 import { getTemplate } from '@/db/repos/captionTemplate';
 import { buildVariants, canvasHeight, CANVAS, LAYOUT_NAMES, LAYOUT_STYLES, type Aspect, type LayoutStyle, type Page, type VariantId } from '@/domain/layout';
-import { DEFAULT_PATTERN, PATTERN_NAMES, PATTERNS, THEME_IDS, THEME_NAMES, themeForDate, type Pattern, type ThemeId } from '@/domain/theme';
+import { asPattern, PATTERN_NAMES, PATTERNS, THEME_IDS, THEME_NAMES, themeForDate, type Pattern, type ThemeId } from '@/domain/theme';
 import { buildCaptions } from '@/domain/caption';
 import { collageText } from '@/domain/caption/collageText';
 import { photoUri } from '@/platform/photos';
@@ -50,7 +50,7 @@ export default function Preview() {
 	const style = (menu?.style ?? s.collage_style ?? 'hero') as LayoutStyle;
 	const autoTheme = menu ? themeForDate(menu.delivery_date) : 'plain';
 	const theme = (menu?.theme ?? autoTheme) as ThemeId;
-	const pattern = (menu?.pattern ?? s.collage_pattern ?? DEFAULT_PATTERN) as Pattern;
+	const pattern = asPattern(menu?.pattern ?? s.collage_pattern);
 	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect, style) : []), [rows, menu, style]);
 	const variant = variants.find((v) => v.id === variantId) ?? variants[0];
 	const captions = useMemo(() => menu && variant ? buildCaptions({

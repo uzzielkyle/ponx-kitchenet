@@ -15,13 +15,14 @@ export const THEME_NAMES: Record<ThemeId, string> = {
 };
 
 /** Everyday backgrounds (used with the 'plain' theme). */
-/** Solid dark looks first (decided 2026-12-08: plum + gold is the default); the older light backgrounds stay selectable. */
-export const PATTERNS = ['plum', 'aubergine', 'charcoal', 'doodles', 'banig', 'wash', 'none'] as const;
+/** Everyday backgrounds (decided 2026-12-08): solid colors only, no doodles or decorations; plum + gold is the default. */
+export const PATTERNS = ['plum', 'aubergine', 'charcoal', 'none'] as const;
 export type Pattern = (typeof PATTERNS)[number];
 export const DEFAULT_PATTERN: Pattern = 'plum';
+/** A saved background that no longer exists (doodles, banig, wash) falls back to the default. */
+export const asPattern = (v: string | null | undefined): Pattern => ((PATTERNS as readonly string[]).includes(v ?? '') ? v as Pattern : DEFAULT_PATTERN);
 export const PATTERN_NAMES: Record<Pattern, string> = {
-	plum: 'Plum & gold', aubergine: 'Aubergine & lilac', charcoal: 'Charcoal & violet',
-	doodles: 'Food doodles', banig: 'Banig weave', wash: 'Soft color', none: 'Plain white',
+	plum: 'Plum & gold', aubergine: 'Aubergine & lilac', charcoal: 'Charcoal & violet', none: 'Plain white',
 };
 
 // Lunar New Year day; shortcut: table ends 2035, extend it then.
