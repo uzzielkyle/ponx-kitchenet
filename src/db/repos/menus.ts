@@ -21,7 +21,7 @@ const assertItemOpen = (tx: DB | Tx, itemId: string) => {
 
 export const closeMenu = (id: string) => updateMenu(id, { status: 'closed' });
 
-/** Reopen after End day: back to "Cooked count set" if counts exist, else "Posted". */
+/** Reopen after End day: back to "Prepared count set" if counts exist, else "Posted". */
 export function reopenMenu(id: string): void {
 	const cooked = db.select().from(menu_items).where(and(eq(menu_items.menu_id, id), isNull(menu_items.deleted_at))).all().some((i) => i.capacity !== null);
 	updateMenu(id, { status: cooked ? 'capacity_set' : 'posted' });

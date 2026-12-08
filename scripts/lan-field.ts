@@ -3,7 +3,7 @@
  *   1. Phone: More → Field phones → Add "Laptop" → Copy code text → save as pair.json
  *   2. Phone: More → Sync → Copy code text (LAN) → save as lan.json   (laptop on the phone's hotspot or same Wi-Fi)
  *   3. node --experimental-strip-types scripts/lan-field.ts pair.json lan.json
- * It syncs, sells one walk-in from its allocation with a cash payment, marks a delivery, and syncs again.
+ * It syncs, sells one walk-in (first dish of the menu) with a cash payment, marks a delivery, and syncs again.
  * Then check the phone: Audit (Laptop), Bayad, Orders "Delivered (Field)".
  */
 import fs from 'node:fs';
@@ -48,9 +48,8 @@ async function sync(label: string) {
 console.log(`Connecting to ${host}:${lan.port}…`);
 await sync('sync 1');
 for (const [t, m] of field.tables) console.log(`  ${t}: ${m.size}`);
-const alloc = field.all('allocations')[0];
-const item = alloc && field.get('menu_items', String(alloc.menu_item_id));
-if (!item) { console.log('No allocation for this phone yet. Set "For Laptop" in Orders → Demand and cooked count, then rerun.'); process.exit(0); }
+const item = field.all('menu_items')[0];
+if (!item) { console.log('No menu on this phone yet. Make today\'s menu on Main, then rerun.'); process.exit(0); }
 const now = new Date().toISOString();
 const n = (k: string) => `${pair.prefix}-9${String(Date.now() % 1e5).padStart(5, '0')}${k}`; // test numbers, distinct from the app's
 field.write('customers', { id: randomUUID(), name: 'Laptop Walk-in', name_normalized: 'laptop walk-in', merged_into_id: null, updated_at: now, deleted_at: null });

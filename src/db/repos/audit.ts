@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../client';
-import { allocations, corrections, customers, delivery_events, devices, dishes, menu_items, order_lines, orders, payments, shift_closes } from '../schema';
+import { corrections, customers, delivery_events, devices, dishes, menu_items, order_lines, orders, payments, shift_closes } from '../schema';
 import { mergeCustomers, methodLabel, payMethodsQuery } from './payments';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { getSetting } from './settings';
@@ -12,7 +12,7 @@ export type AuditTable = 'orders' | 'payments' | 'delivery_events';
 export interface AuditItem { table: AuditTable; id: string; label: string; dupe: string | null }
 
 export interface ShiftSummary {
-	items: { menuItemId: string; name: string; allocated: number; sold: number; unsold: number }[];
+	items: { menuItemId: string; name: string; sold: number }[];
 	salesValue: number;
 	byMethod: Record<string, number>;
 	collected: number;
@@ -27,9 +27,8 @@ const voidedIds = (table: AuditTable) => new Set(db.select({ id: corrections.tar
 
 /** What one Field phone did for one menu that Main has received and not yet accepted or rejected. Payments and delivery marks: any menu. */
 export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
-	const items = db.select({ id: menu_items.id, name: dishes.name, qty: allocations.qty }).from(menu_items)
+	const items = db.select({ id: menu_items.id, name: dishes.name }).from(menu_items)
 		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
-		.leftJoin(allocations, and(eq(allocations.menu_item_id, menu_items.id), eq(allocations.field_id, fieldId), isNull(allocations.deleted_at)))
 		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at))).all();
 	const vo = voidedIds('orders'), vp = voidedIds('payments'), ve = voidedIds('delivery_events');
 	const names = new Map(db.select().from(customers).all().map((c) => [c.id, c.name]));
@@ -56,7 +55,7 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 	const methods = payMethodsQuery().all();
 	const method = (m: string) => methodLabel(m, methods);
 	return {
-		items: items.map((i) => ({ menuItemId: i.id, name: i.name, allocated: i.qty ?? 0, sold: soldBy.get(i.id) ?? 0, unsold: Math.max(0, (i.qty ?? 0) - (soldBy.get(i.id) ?? 0)) })),
+		items: items.map((i) => ({ menuItemId: i.id, name: i.name, sold: soldBy.get(i.id) ?? 0 })),
 		salesValue: lines.reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0),
 		byMethod,
 		collected: pays.reduce((t, p) => t + p.amount, 0),

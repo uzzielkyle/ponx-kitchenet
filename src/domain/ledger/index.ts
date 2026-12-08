@@ -1,4 +1,4 @@
-/** What a line charges once delivered: filled qty when cooked counts are set, else the ordered qty. */
+/** What a line charges once delivered: filled qty when prepared counts are set, else the ordered qty. */
 export const lineCharge = (l: { qty: number; filled_qty: number | null; unit_price: number }) => (l.filled_qty ?? l.qty) * l.unit_price;
 
 export const hasKulang = (lines: { qty: number; filled_qty: number | null; resolution: string | null }[]) =>

@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import { db, type Tx } from '../client';
-import { allocations, customers, dishes, menu_items, order_lines, orders } from '../schema';
+import { customers, dishes, menu_items, order_lines, orders } from '../schema';
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
@@ -107,8 +107,7 @@ export function setOrderStatus(id: string, status: Order['status']): void {
 export function runAllocation(menuId: string): void {
 	db.transaction((tx) => {
 		const items = tx.select().from(menu_items).where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at))).all();
-		const allocs = items.length ? tx.select().from(allocations).where(and(inArray(allocations.menu_item_id, items.map((i) => i.id)), isNull(allocations.deleted_at))).all() : [];
-		const capItems: CapItem[] = items.map((i) => ({ id: i.id, capacity: i.capacity, allocated: allocs.filter((a) => a.menu_item_id === i.id).reduce((s, a) => s + a.qty, 0) }));
+		const capItems: CapItem[] = items.map((i) => ({ id: i.id, capacity: i.capacity, allocated: 0 /* no servings held back for Field phones */ }));
 		const rows = tx.select({ line: order_lines, order: orders }).from(order_lines)
 			.innerJoin(orders, eq(orders.id, order_lines.order_id))
 			.where(and(eq(orders.menu_id, menuId), eq(orders.source, 'online'), ne(orders.status, 'cancelled'), isNull(orders.deleted_at), isNull(order_lines.deleted_at)))

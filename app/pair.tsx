@@ -43,7 +43,7 @@ export default function Pair() {
 			</Card>
 			<Field label="PIN for this phone (4–6 digits)" value={pin.a} onChangeText={(a) => setPin({ ...pin, a })} keyboardType="number-pad" secureTextEntry maxLength={6} hint="Needed to reset or re-pair this phone" />
 			<Field label="Repeat PIN" value={pin.b} onChangeText={(b) => setPin({ ...pin, b })} keyboardType="number-pad" secureTextEntry maxLength={6} />
-			<Txt variant="caption" className="text-muted">Next: sync once to get today’s menu and your allocation.</Txt>
+			<Txt variant="caption" className="text-muted">Next: sync once to get today’s menu and orders.</Txt>
 		</Screen>
 	);
 }

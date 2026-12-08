@@ -1,17 +1,17 @@
-/** One menu's day: what Main and each Field phone sold and collected, cooked vs sold, deliveries, utang added. */
+/** One menu's day: what Main and each Field phone sold and collected, prepared vs sold, deliveries, utang added. */
 export interface DayLine { menuItemId: string; qty: number; filled: number | null; unitPrice: number }
 export interface DayOrder { id: string; number: string; customer: string; device: string; source: 'online' | 'walkin'; cancelled: boolean; delivered: boolean; lines: DayLine[] }
 export interface DayPayment { id: string; device: string; method: string; amount: number; day: string; orderId: string | null }
 export interface DayInput {
 	date: string; // the menu's delivery date (YYYY-MM-DD, Manila)
-	items: { id: string; name: string; cooked: number | null }[];
+	items: { id: string; name: string; prepared: number | null }[];
 	orders: DayOrder[]; // this menu's orders, voided ones already left out
 	payments: DayPayment[]; // all payments, voided ones already left out; `day` = Manila date paid
 	unpaid: Map<string, number>; // order id → still unpaid (from the ledger)
 }
 export interface DaySummary {
 	byDevice: Map<string, { preorders: number; walkins: number; byMethod: Map<string, number>; collected: number }>;
-	dishes: { name: string; cooked: number | null; sold: number }[];
+	dishes: { name: string; prepared: number | null; sold: number }[];
 	delivered: DayOrder[];
 	undelivered: DayOrder[];
 	cancelled: DayOrder[];
@@ -48,7 +48,7 @@ export function daySummary(input: DayInput): DaySummary {
 	const online = input.orders.filter((o) => o.source === 'online');
 	return {
 		byDevice,
-		dishes: input.items.map((i) => ({ name: i.name, cooked: i.cooked, sold: sold.get(i.id) ?? 0 })),
+		dishes: input.items.map((i) => ({ name: i.name, prepared: i.prepared, sold: sold.get(i.id) ?? 0 })),
 		delivered: online.filter((o) => !o.cancelled && o.delivered),
 		undelivered: online.filter((o) => !o.cancelled && !o.delivered),
 		cancelled: online.filter((o) => o.cancelled),

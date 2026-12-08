@@ -12,7 +12,6 @@ import { MenuPicker } from '@/ui/MenuPicker';
 import { useSnack } from '@/ui/snackbar';
 import { menuItemsQuery, menusQuery } from '@/db/repos/menus';
 import { clearResolution, orderRowsQuery, resolveLine, type KulangAction } from '@/db/repos/orders';
-import { allocationsQuery } from '@/db/repos/capacity';
 import { usePickedMenu } from '@/state/menuPick';
 import { itemStats, kulangLines, kulangMessage, suggestReplacements, type CapLine } from '@/domain/capacity';
 import { peso } from '@/domain/money';
@@ -26,7 +25,6 @@ export default function Kulang() {
 	const menuId = menu?.id ?? '';
 	const { data: items } = useLiveQuery(menuItemsQuery(menuId), [menuId]);
 	const { data: rows } = useLiveQuery(orderRowsQuery(menuId), [menuId]);
-	const { data: allocs } = useLiveQuery(allocationsQuery());
 	const show = useSnack((s) => s.show);
 
 	const { queue, resolved, candidates, byItem, who } = useMemo(() => {
@@ -34,7 +32,7 @@ export default function Kulang() {
 		const replacements = new Set(online.map((r) => r.line!.replaced_by_line_id).filter(Boolean));
 		const lines: CapLine[] = online.map((r) => ({ id: r.line!.id, orderId: r.order.id, receivedAt: r.order.received_at, menuItemId: r.line!.menu_item_id, qty: r.line!.qty, resolution: r.line!.resolution, isReplacement: replacements.has(r.line!.id) }));
 		const filled = new Map(online.map((r) => [r.line!.id, r.line!.filled_qty]));
-		const capItems = items.map((i) => ({ id: i.id, capacity: i.capacity, allocated: allocs.filter((a) => a.menu_item_id === i.id).reduce((s, a) => s + a.qty, 0) }));
+		const capItems = items.map((i) => ({ id: i.id, capacity: i.capacity, allocated: 0 }));
 		const stats = itemStats(capItems, lines, filled);
 		return {
 			queue: kulangLines(lines, filled),
@@ -43,7 +41,7 @@ export default function Kulang() {
 			byItem: new Map(items.map((i) => [i.id, i])),
 			who: new Map(online.map((r) => [r.order.id, r.customer ?? ''])),
 		};
-	}, [rows, items, allocs]);
+	}, [rows, items]);
 
 	if (!menu) return <Screen title="Kulang"><EmptyState icon={CheckCircle2} text="No menu yet." /></Screen>;
 	const act = (lineId: string, a: KulangAction, label: string) => {
@@ -56,7 +54,7 @@ export default function Kulang() {
 		<Screen title="Kulang">
 			<MenuPicker menus={menus} current={menu} />
 			{!capacitySet ? (
-				<EmptyState icon={CheckCircle2} text="Set the cooked count first. Then orders that can't be filled show up here." action="Set cooked count"
+				<EmptyState icon={CheckCircle2} text="Set the prepared count first. Then orders that can't be filled show up here." action="Set prepared count"
 					onAction={() => router.push({ pathname: '/(main)/orders/cooked', params: { menuId } })} />
 			) : queue.length === 0 ? <EmptyState icon={CheckCircle2} text="Walang kulang. Every order is filled." /> : null}
 			{queue.map((l) => {

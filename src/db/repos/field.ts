@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, isNull, ne, notInArray } from 'drizzle-orm';
 import { db } from '../client';
-import { allocations, corrections, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
+import { corrections, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
 import { stampNew, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
@@ -11,12 +11,11 @@ import { addDays, todayManila } from '../../domain/dates.ts';
 export const fieldMenusQuery = () =>
 	db.select().from(menus).where(and(isNull(menus.deleted_at), gte(menus.delivery_date, addDays(todayManila(), -1)))).orderBy(desc(menus.delivery_date));
 
-/** Items of a menu with this phone's allocation. */
-export const fieldItemsQuery = (menuId: string, fieldId: string) =>
-	db.select({ id: menu_items.id, price: menu_items.price, name: dishes.name, is_best_seller: dishes.is_best_seller, alloc: allocations.qty })
+/** Items of a menu. */
+export const fieldItemsQuery = (menuId: string) =>
+	db.select({ id: menu_items.id, price: menu_items.price, name: dishes.name, is_best_seller: dishes.is_best_seller })
 		.from(menu_items)
 		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
-		.leftJoin(allocations, and(eq(allocations.menu_item_id, menu_items.id), eq(allocations.field_id, fieldId), isNull(allocations.deleted_at)))
 		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at)))
 		.orderBy(menu_items.sort_order);
 

@@ -55,7 +55,7 @@ export default function Sell() {
 						<Money>{peso(r.price)}</Money>
 					</View>
 					<View className="flex-row justify-between items-center">
-						<Txt className={r.alloc && !r.left ? 'text-warning-ink' : 'text-muted'}>{r.alloc ? `${r.sold} sold · brought ${r.alloc}` : `${r.sold} sold`}</Txt>
+						<Txt className="text-muted">{r.sold} sold</Txt>
 						<Stepper label={r.name} value={cart[r.id] ?? 0} onChange={(v) => setCart({ ...cart, [r.id]: v })} />
 					</View>
 				</Card>

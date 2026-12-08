@@ -4,10 +4,10 @@ import { daySummary, type DayOrder } from './day.ts';
 
 const o = (id: string, p: Partial<DayOrder>): DayOrder => ({ id, number: id, customer: 'Nena', device: 'M', source: 'online', cancelled: false, delivered: true, lines: [{ menuItemId: 'a', qty: 2, filled: null, unitPrice: 100 }], ...p });
 
-test('day summary: sales and collections per phone, cooked vs sold, deliveries, utang added', () => {
+test('day summary: sales and collections per phone, prepared vs sold, deliveries, utang added', () => {
 	const s = daySummary({
 		date: '2026-12-08',
-		items: [{ id: 'a', name: 'Adobo', cooked: 10 }],
+		items: [{ id: 'a', name: 'Adobo', prepared: 10 }],
 		orders: [
 			o('o1', {}),
 			o('o2', { delivered: false, customer: 'Ben' }),
@@ -25,7 +25,7 @@ test('day summary: sales and collections per phone, cooked vs sold, deliveries, 
 	assert.equal(s.byDevice.get('F1')!.walkins, 300);
 	assert.equal(s.byDevice.get('F1')!.byMethod.get('cash'), 300);
 	assert.equal(s.byDevice.get('M')!.collected, 50);
-	assert.deepEqual(s.dishes, [{ name: 'Adobo', cooked: 10, sold: 5 }]);
+	assert.deepEqual(s.dishes, [{ name: 'Adobo', prepared: 10, sold: 5 }]);
 	assert.deepEqual([s.delivered.length, s.undelivered.length, s.cancelled.length], [1, 1, 1]);
 	assert.deepEqual(s.utang, [{ customer: 'Nena', amount: 150 }], 'undelivered orders add no utang');
 });

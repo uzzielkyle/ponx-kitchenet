@@ -42,7 +42,7 @@ export default function Orders() {
 			<View className="flex-row items-center justify-between">
 				<Txt variant="heading">{shortDate(menu.delivery_date)} · {open.length} {open.length === 1 ? 'order' : 'orders'}</Txt>
 			</View>
-			<Button variant="secondary" icon={ChefHat} label="Demand and cooked count" onPress={() => router.push({ pathname: '/(main)/orders/cooked', params: { menuId } })} />
+			<Button variant="secondary" icon={ChefHat} label="Prepared count" onPress={() => router.push({ pathname: '/(main)/orders/cooked', params: { menuId } })} />
 			{list.length === 0 ? <EmptyState icon={ClipboardList} text="No orders yet. Add one as Messenger orders come in." /> : null}
 			{[...open, ...(showCancelled ? cancelled : [])].map((o, i) => {
 				const total = o.lines.reduce((s, l) => s + lineCharge(l), 0);

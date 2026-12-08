@@ -9,7 +9,7 @@ import { useColors } from '@/ui/useColors';
 const LINKS: [string, string, LucideIcon, Href][] = [
 	['Customers', 'Add customers and their old utang or credit', Users, '/(main)/more/customers'],
 	['Glossary', 'Dishes, photos and prices', BookOpen, '/(main)/more/glossary'],
-	['Field phones', 'Pair, allocate, revoke', Smartphone, '/(main)/more/fields'],
+	['Field phones', 'Pair, revoke', Smartphone, '/(main)/more/fields'],
 	['Sync', 'Exchange data with a Field phone', RefreshCw, '/(main)/more/sync'],
 	['Audit', 'Check and accept each Field phone’s day', ClipboardCheck, '/(main)/more/audit'],
 	['Settings', 'Business info, caption, backup, PIN', Settings, '/(main)/more/settings'],

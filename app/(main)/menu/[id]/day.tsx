@@ -53,7 +53,7 @@ export default function DaySummary() {
 		for (const l of ledgers.values()) for (const [oid, p] of l.orders) unpaid.set(oid, p.charge - p.paid);
 		return daySummary({
 			date: menu.delivery_date,
-			items: items.map((i) => ({ id: i.id, name: i.name, cooked: i.capacity })),
+			items: items.map((i) => ({ id: i.id, name: i.name, prepared: i.capacity })),
 			orders: groupOrders(rows).filter((v) => !voided.has(`orders:${v.order.id}`)).map((v) => ({
 				id: v.order.id, number: v.order.number, customer: v.customer, device: v.order.origin_device_id, source: v.order.source,
 				cancelled: v.order.status === 'cancelled', delivered: v.order.status === 'delivered' || marked.has(v.order.id),
@@ -99,12 +99,12 @@ export default function DaySummary() {
 					<View className="flex-row justify-between border-t border-border pt-1"><Txt variant="heading">Collected</Txt><Money>{peso(v.collected)}</Money></View>
 				</Card>
 			))}
-			<SectionTitle>Cooked vs sold</SectionTitle>
+			<SectionTitle>Prepared vs sold</SectionTitle>
 			{s.dishes.map((d) => (
 				<Card key={d.name} className="flex-row justify-between items-center">
 					<Txt variant="heading" className="flex-1">{d.name}</Txt>
-					<Txt style={{ fontVariant: ['tabular-nums'] }} className={d.cooked !== null && d.sold > d.cooked ? 'text-warning-ink' : ''}>
-						{d.sold} sold{d.cooked === null ? '' : ` of ${d.cooked} · ${d.sold > d.cooked ? `${d.sold - d.cooked} over` : `${d.cooked - d.sold} left`}`}
+					<Txt style={{ fontVariant: ['tabular-nums'] }} className={d.prepared !== null && d.sold > d.prepared ? 'text-warning-ink' : ''}>
+						{d.sold} sold{d.prepared === null ? '' : ` of ${d.prepared} · ${d.sold > d.prepared ? `${d.sold - d.prepared} over` : `${d.prepared - d.sold} left`}`}
 					</Txt>
 				</Card>
 			))}

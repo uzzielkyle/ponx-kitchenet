@@ -193,8 +193,11 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 
 7. **Owner changes (same day)**: an unchecked new name in Audit is **rejected → its sales/bayad go under Walk-in** (or tap "Same as …" to merge). **Payment methods are Mom's list** (Main Settings → Payment methods; starts as Cash + GCash; add/remove; removed ones keep their label on old bayad). New Main-owned synced table `pay_methods` (migration 0006) — Field phones get it on sync; `payments.method` holds its `code`. QR upload follows the list (every method but Cash).
 
+8. **Prepared count** (was "Demand and cooked count"): records what was actually prepared per dish (semi-inventory), editable any time until End day; "Orders so far" guide kept. **No per-Field-phone servings** ("For Daddy" removed): pre-orders fill FCFS from the full prepared count (kulang unchanged), walk-ins sell from what is left. Field phones show only what they sold; Audit shows sold per phone; Day summary shows prepared vs sold. The `allocations` table/sync stays but nothing writes or reads it.
+- **Known bug (not fixed yet)**: the LAN code shows the phone's *active-network* address (mobile data when it is a hotspot), e.g. 10.149.x instead of the hotspot 10.118.15.170. Workaround: type the hotspot IP on the Field Sync screen. Proposed fix: patch expo-network to list all IPv4 addresses, put them all in the QR, Field tries each. LAN sync itself works (2026-12-08: laptop as F2 "Laptop" received 20 rows, 0 refused).
+
 ### To do
-8. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
+9. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
 
 ### How to run / build on this machine
 - Web preview: `mise run web` → http://localhost:8099 (Main demo data lives there). The laptop **Field** used for QR tests is http://127.0.0.1:8099 (separate browser storage, paired as "Daddy · F1").

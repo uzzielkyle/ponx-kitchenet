@@ -2,7 +2,7 @@ import { setupMain } from './device';
 import { categoriesQuery, saveDish } from './glossary';
 import { addDishToMenu, createMenu, menuItemsQuery, toggleHighlight, updateMenu } from './menus';
 import { createOrder, setOrderStatus } from './orders';
-import { saveCooked } from './capacity';
+import { savePrepared } from './capacity';
 import { recordPayment } from './payments';
 import { addFieldPhone } from './fields';
 import { customersQuery, setCustomerContact } from './customers';
@@ -58,7 +58,7 @@ export function seedDemo(): void {
 	// PEOPLE[4] did not pay: utang 350
 	pay(PEOPLE[5]!, 500, 'gcash', y, '17:00'); // advance, credit for today
 
-	// Today: cooked count set, Adobo short → kulang; Papa sells walk-ins and delivers one order.
+	// Today: prepared count set, Adobo short → kulang; Papa sells walk-ins and delivers one order.
 	const tm = makeMenu(today, ['Chicken Adobo', 'Pork Sinigang', 'Beef Kaldereta', 'Leche Flan', 'Iced Tea', 'Extra Rice'], ['Beef Kaldereta', 'Chicken Adobo']);
 	updateMenu(tm.id, { status: 'posted' });
 	order(tm, y, '18:02', PEOPLE[5]!, [['Beef Kaldereta', 2], ['Leche Flan', 2]]);
@@ -68,8 +68,8 @@ export function seedDemo(): void {
 	order(tm, y, '19:45', PEOPLE[8]!, [['Chicken Adobo', 3], ['Leche Flan', 1]], papa);
 	order(tm, y, '20:30', PEOPLE[9]!, [['Beef Kaldereta', 1], ['Chicken Adobo', 2]]);
 	order(tm, today, '07:10', PEOPLE[2]!, [['Pork Sinigang', 1], ['Iced Tea', 1]]);
-	const cooked: Record<string, [number, number]> = { 'Chicken Adobo': [12, 3], 'Pork Sinigang': [8, 3], 'Beef Kaldereta': [6, 2], 'Leche Flan': [8, 3], 'Iced Tea': [15, 5], 'Extra Rice': [20, 0] };
-	saveCooked(tm.id, [...tm.items].map(([name, id]) => ({ menuItemId: id, capacity: cooked[name]![0], allocations: { [papa]: cooked[name]![1] } })));
+	const prepared: Record<string, number> = { 'Chicken Adobo': 9, 'Pork Sinigang': 8, 'Beef Kaldereta': 6, 'Leche Flan': 8, 'Iced Tea': 15, 'Extra Rice': 20 };
+	savePrepared(tm.id, [...tm.items].map(([name, id]) => ({ menuItemId: id, capacity: prepared[name]! })));
 	pay(PEOPLE[7]!, 480, 'gcash', today, '08:15');
 
 	// A few customers with optional contact details.
