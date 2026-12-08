@@ -161,3 +161,4 @@ Known gaps / decisions:
 - Renderer: Fraunces serif, price tags on photos, text cards for dishes without photos, logo on collage + receipts + Menu header.
 - Fix: `Txt` drops its default `text-text` when a color class is passed (snackbars were dark-on-dark, status chips/pills could be wrong).
 - Not yet seen with real food photos or on Android.
+- Build: `postinstall` copies Nitro's `fix-prefab.gradle` into expo-nearby-connections 1.1.1 (missing from its npm package; Android build fails without it). Remove once a fixed version ships.
