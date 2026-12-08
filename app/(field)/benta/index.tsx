@@ -9,7 +9,7 @@ import { endShift, useField } from '@/ui/useField';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { deliveriesQuery, deliveryEventsQuery } from '@/db/repos/field';
 import { lineCharge } from '@/domain/ledger';
-import { peso } from '@/domain/money';
+import { peso, shortDate } from '@/domain/money';
 import { todayManila, toManilaInput } from '@/domain/dates';
 import { confirm } from '@/platform/dialog';
 import { discardDelivery, discardOrder, discardPayments } from '@/db/repos/undo';
@@ -90,7 +90,7 @@ export default function FieldBenta() {
 
 
 	return (
-		<Screen title="Benta" footer={today && !locked ? <Button variant="secondary" label="End shift" onPress={end} /> : undefined}>
+		<Screen title={today ? `Benta · ${shortDate(today.delivery_date)}` : 'Benta'} footer={today && !locked ? <Button variant="secondary" label="End shift" onPress={end} /> : undefined}>
 			{locked ? <Txt className="text-warning-ink">Shift ended. Sync so Main can audit.</Txt> : null}
 			<Card className="gap-1">
 				{[...byMethod].map(([m, v]) => <View key={m} className="flex-row justify-between"><Txt>{pm.label(m)}</Txt><Money>{peso(v)}</Money></View>)}

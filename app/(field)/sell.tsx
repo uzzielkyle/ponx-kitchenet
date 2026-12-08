@@ -15,7 +15,7 @@ import { discardOrder } from '@/db/repos/undo';
 import { type Method } from '@/db/repos/payments';
 import { recordSale, type PayMode } from '@/db/repos/field';
 import { parsePeso } from '@/domain/money.parse';
-import { peso } from '@/domain/money';
+import { peso, shortDate } from '@/domain/money';
 import { notify } from '@/platform/dialog';
 import { useSellGroup, useSellLayout } from '@/ui/FieldDisplaySettings';
 
@@ -59,7 +59,7 @@ export default function Sell() {
 	};
 
 	return (
-		<Screen title="Sell" footer={<View className="flex-row gap-2">
+		<Screen title={`Sell · ${shortDate(menu.delivery_date)}`} footer={<View className="flex-row gap-2">
 			{total ? <Button variant="secondary" icon={X} label="Clear" onPress={() => setCart({})} /> : null}
 			<Button className="flex-1" label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />
 		</View>}>

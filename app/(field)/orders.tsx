@@ -12,7 +12,9 @@ import { usePayMethods } from '@/ui/usePayMethods';
 import { useSnack } from '@/ui/snackbar';
 import { changeOrder, collectMany, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
 import { balanceSnapshot } from '@/sync/service';
-import { peso } from '@/domain/money';
+import { peso, shortDate } from '@/domain/money';
+import { normalizeName } from '@/domain/names';
+import { SearchField } from '@/ui/SearchField';
 import { kulangOpen, lineCharge } from '@/domain/ledger';
 import { splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { notify } from '@/platform/dialog';
@@ -27,6 +29,7 @@ export default function FieldOrders() {
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
 	const show = useSnack((s) => s.show);
 	const [open, setOpen] = useState<string | null>(null);
+	const [q, setQ] = useState('');
 	const [drafts, setDrafts] = useState<PayDraft[]>([]);
 	const pm = usePayMethods();
 	const snap = balanceSnapshot();
@@ -84,12 +87,17 @@ export default function FieldOrders() {
 		return m.set(s.order.id, w);
 	}, new Map<string, { number: string; at: string; items: string[]; total: number }>())].sort((a, b) => b[1].at.localeCompare(a[1].at));
 
+	// Name search (decided 2026-12-08): customer name or order number.
+	const shown = q.trim() ? orders.filter((o) => normalizeName(o.customer).includes(normalizeName(q)) || o.number.toLowerCase().includes(q.trim().toLowerCase())) : orders;
+
 	return (
-		<Screen title="Orders">
+		<Screen title={today ? `Orders · ${shortDate(today.delivery_date)}` : 'Orders'}>
+			{orders.length ? <SearchField value={q} onChange={setQ} placeholder="Customer name or order no." /> : null}
+			{orders.length && !shown.length ? <Txt className="text-muted">No order matches “{q}”.</Txt> : null}
 			{!orders.length ? <EmptyState icon={Truck} text={today ? 'No pre-orders for today. Sync to get new ones.' : 'No menu for today yet. Sync to get today’s orders.'} /> : <SectionTitle>Pre-orders to deliver</SectionTitle>}
 			{locked ? <Txt className="text-warning-ink">Shift ended. Deliveries and bayad are locked until the next menu arrives.</Txt> : null}
 			{snap.at ? <Txt variant="caption" className="text-muted">Balances as of last sync {clock(snap.at)}</Txt> : null}
-			{orders.map((o) => {
+			{shown.map((o) => {
 				const d = due(o.customerId);
 				const p = prev(o.customerId) + orders.filter((x) => x.customerId === o.customerId && x.id !== o.id).reduce((t, x) => t + x.amount, 0);
 				const done = delivered.has(o.id);

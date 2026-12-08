@@ -8,6 +8,8 @@ import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Chip, EmptyState } from '@/ui/bits';
+import { SearchField } from '@/ui/SearchField';
+import { normalizeName } from '@/domain/names';
 import { menuItemsQuery, menusQuery } from '@/db/repos/menus';
 import { groupOrders, orderRowsQuery } from '@/db/repos/orders';
 import { deliveryEventsQuery } from '@/db/repos/field';
@@ -42,7 +44,10 @@ export function OrdersBody({ menuId, path }: { menuId: string; path: OrderPath }
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
 	const deliveredByField = new Set(events.map((e) => e.order_id));
 	const names = useMemo(() => new Map(items.map((i) => [i.id, i.name])), [items]);
-	const list = useMemo(() => groupOrders(rows).filter((o) => o.order.source === 'online'), [rows]);
+	const [q, setQ] = useState('');
+	const all = useMemo(() => groupOrders(rows).filter((o) => o.order.source === 'online'), [rows]);
+	// Name search (decided 2026-12-08): customer name or order number.
+	const list = q.trim() ? all.filter((o) => normalizeName(o.customer).includes(normalizeName(q)) || o.order.number.toLowerCase().includes(q.trim().toLowerCase())) : all;
 	const { data: people } = useLiveQuery(customersQuery());
 	const addr = useMemo(() => new Map(people.map((p) => [p.id, p.address])), [people]);
 	const [showCancelled, setShowCancelled] = useState(false);
@@ -61,7 +66,7 @@ export function OrdersBody({ menuId, path }: { menuId: string; path: OrderPath }
 	const card = (o: (typeof list)[number]) => {
 		const total = o.lines.reduce((s, l) => s + lineCharge(l), 0);
 		return (
-			<Card key={o.order.id} onPress={() => router.push({ pathname: path, params: { id: o.order.id, menuId } })} className="gap-1">
+			<Card key={o.order.id} onPress={() => { setQ(''); router.push({ pathname: path, params: { id: o.order.id, menuId } }); }} className="gap-1">
 				<View className="flex-row justify-between items-center gap-2">
 					<Txt variant="heading" className="flex-1" numberOfLines={1}>{o.customer}</Txt>
 					<Money>{peso(total)}</Money>
@@ -82,7 +87,8 @@ export function OrdersBody({ menuId, path }: { menuId: string; path: OrderPath }
 				<Txt variant="heading">{live.length} {live.length === 1 ? 'order' : 'orders'}{done.length ? ` · ${done.length} done` : ''}</Txt>
 				{short ? <Chip status="kulang" label={`${short} kulang`} /> : null}
 			</View>
-			{list.length === 0 ? <EmptyState icon={ClipboardList} text="No orders yet. Add one as Messenger orders come in." /> : null}
+			{all.length ? <SearchField value={q} onChange={setQ} placeholder="Customer name or order no." /> : null}
+			{all.length === 0 ? <EmptyState icon={ClipboardList} text="No orders yet. Add one as Messenger orders come in." /> : list.length === 0 ? <Txt className="text-muted">No order matches “{q}”.</Txt> : null}
 			{open.map(card)}
 			{done.length ? (
 				<Button variant="tertiary" icon={showDone ? ChevronUp : ChevronDown} label={showDone ? 'Hide done' : `Done · delivered and paid (${done.length})`} onPress={() => setShowDone(!showDone)} />
