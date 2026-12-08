@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { ClipboardList, Images, Lock, Plus, Star, Trash2, X } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from './useLive';
 import { getSetting, settingQuery, setSetting } from '../db/repos/settings';
 import { todayManila } from '../domain/dates.ts';
 import { fieldItemsQuery, fieldMenusQuery, myPaymentsQuery, soldLinesQuery } from '../db/repos/field';

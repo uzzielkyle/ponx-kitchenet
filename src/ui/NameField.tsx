@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from './useLive';
 import { Card, Field } from './bits';
 import { Txt } from './Txt';
 import { customersQuery } from '../db/repos/customers';

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { ChefHat, ChevronDown, ChevronUp, ClipboardList, Plus } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
@@ -60,7 +60,7 @@ export default function Orders() {
 						{o.order.customer_id && addr.get(o.order.customer_id) ? <Txt variant="caption" className="text-muted" numberOfLines={1}>{addr.get(o.order.customer_id)}</Txt> : null}
 						<Txt variant="caption" className="text-muted">{o.order.number} · {toManilaInput(o.order.received_at).slice(11)}{o.order.status !== 'open' ? ` · ${o.order.status === 'cancelled' ? 'Cancelled' : 'Delivered'}` : deliveredByField.has(o.order.id) ? ' · Delivered (Field)' : ''}</Txt>
 						<Txt className={o.order.status === 'cancelled' ? 'text-muted line-through' : ''}>
-							{o.lines.filter((l) => l.resolution !== 'removed').map((l) => `${l.qty}× ${names.get(l.menu_item_id) ?? '?'}`).join(', ')}
+							{o.lines.filter((l) => l.resolution !== 'removed' && (l.filled_qty ?? l.qty) !== 0).map((l) => `${l.filled_qty ?? l.qty}× ${names.get(l.menu_item_id) ?? '?'}`).join(', ')}
 						</Txt>
 						{o.order.status !== 'cancelled' && hasKulang(o.lines) ? <Chip status="kulang" /> : null}
 					</Card>

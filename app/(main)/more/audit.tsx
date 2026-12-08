@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { ClipboardCheck } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';

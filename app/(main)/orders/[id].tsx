@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { Ban, Check, Clock, HandCoins, Pencil, Phone, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
@@ -17,7 +17,7 @@ import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from '@/ui/snackbar';
 import { useLedger } from '@/ui/useLedger';
 import { orderSlip, shareReceipt } from '@/services/receipts';
-import { canonicalizer } from '@/domain/ledger';
+import { canonicalizer, lineCharge } from '@/domain/ledger';
 import { OrderKulang } from '@/ui/OrderKulang';
 
 export default function OrderEdit() {
@@ -80,7 +80,8 @@ export default function OrderEdit() {
 	const person = people.find((p) => p.id === cust);
 
 	if (existing && !editing) {
-		const lineTotal = existing.lines.filter((l) => !voidedLines.has(l.id)).reduce((t, l) => t + l.qty * (items.find((i) => i.id === l.menu_item_id)?.price ?? 0), 0);
+		// What is served is what is charged (kulang reduces it), delivered or not.
+		const lineTotal = existing.lines.filter((l) => !voidedLines.has(l.id)).reduce((t, l) => t + lineCharge(l), 0);
 		return (
 			<Screen title={existing.order.number}
 				footer={status !== 'cancelled' && (!pay || pay.status !== 'paid')
@@ -96,10 +97,11 @@ export default function OrderEdit() {
 					{existing.lines.filter((l) => l.resolution !== 'removed').map((l) => {
 						const it = items.find((i) => i.id === l.menu_item_id);
 						const fieldChange = l.origin_device_id !== existing.order.origin_device_id;
+						const served = l.filled_qty ?? l.qty;
 						return (
 							<View key={l.id} className="flex-row justify-between gap-2">
-								<Txt className={`flex-1 ${voidedLines.has(l.id) ? 'line-through text-muted' : ''}`}>{l.qty > 0 && fieldChange ? '+' : ''}{l.qty}× {it?.name ?? '?'}{fieldChange ? ' · changed by Field' : ''}{l.filled_qty !== null && l.filled_qty < l.qty ? ` (only ${l.filled_qty})` : ''}</Txt>
-								<Money>{peso(l.qty * l.unit_price)}</Money>
+								<Txt className={`flex-1 ${voidedLines.has(l.id) ? 'line-through text-muted' : ''}`}>{served > 0 && fieldChange ? '+' : ''}{served}× {it?.name ?? '?'}{fieldChange ? ' · changed by Field' : ''}{!fieldChange && served < l.qty ? ` (ordered ${l.qty}${l.resolution ? `, ${l.resolution}` : ', kulang'})` : ''}</Txt>
+								<Money>{peso(lineCharge(l))}</Money>
 							</View>
 						);
 					})}

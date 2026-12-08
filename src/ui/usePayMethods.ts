@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from './useLive';
 import { methodLabel, payMethodsQuery } from '../db/repos/payments';
 
 /** Live payment methods: `options` for pickers (not archived), `label` for any stored code. */

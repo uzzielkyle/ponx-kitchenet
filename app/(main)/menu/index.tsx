@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, ShieldAlert } from 'lucide-react-native';
 import { BusinessHeader } from '@/ui/BusinessHeader';

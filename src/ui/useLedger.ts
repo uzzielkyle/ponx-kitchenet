@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from './useLive';
 import { deliveryEventsQuery } from '../db/repos/field';
 import { allCustomersQuery, ledgerOrderRowsQuery, toLedgerInput } from '../db/repos/ledger';
 import { correctionsQuery, paymentsQuery } from '../db/repos/payments';

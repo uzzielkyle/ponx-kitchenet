@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from './useLive';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Minus, Replace, Undo2, X } from 'lucide-react-native';
 import { Txt } from './Txt';

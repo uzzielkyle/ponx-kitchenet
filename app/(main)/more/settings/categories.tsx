@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Button } from '@/ui/Button';

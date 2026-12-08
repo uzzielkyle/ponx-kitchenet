@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import { router } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';

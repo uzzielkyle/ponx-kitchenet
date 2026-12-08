@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/ui/useLive';
 import * as Clipboard from 'expo-clipboard';
 import { ChevronDown, ChevronUp, Copy, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
