@@ -41,7 +41,10 @@ export default function RootLayout() {
 		initDb().then(() => setDbOpen(true), (e: unknown) => {
 			const msg = e instanceof Error && e.cause ? `${e.message}\n${String(e.cause)}` : String(e);
 			// Web preview: the database file can be open in one tab only.
-			setDbError(/Access Handle/.test(msg) ? 'KitcheNet is already open in another tab. Close that tab, then reload this one.' : msg);
+			setDbError(/Access Handle/.test(msg) ? 'KitcheNet is already open in another tab. Close that tab, then reload this one.'
+				// Expo's own port lacks the COOP/COEP headers SQLite needs; only the `mise run web` proxy adds them.
+				: /SharedArrayBuffer/.test(msg) ? 'This address cannot run the database. Run "mise run web" and open http://localhost:8099 instead.'
+				: msg);
 		});
 	}, []);
 	useEffect(() => { if (dbError) hideSplash(); }, [dbError]);
