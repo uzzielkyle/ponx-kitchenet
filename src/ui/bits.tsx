@@ -6,7 +6,7 @@ import { Txt } from './Txt';
 import { Button } from './Button';
 import { useColors } from './useColors';
 import { useFieldMode } from './role';
-import { MARK_PATHS } from '../theme/brand';
+import { MARK_BOX, MARK_PATHS } from '../theme/brand';
 import { peso } from '../domain/money.ts';
 
 export function Card({ children, className = '', onPress }: { children: ReactNode; className?: string; onPress?: () => void }) {
@@ -88,8 +88,8 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 export function Mark({ size = 24, color }: { size?: number; color?: string }) {
 	const c = useColors();
 	return (
-		<Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-			{MARK_PATHS.map((p) => <Path key={p.d} d={p.d} stroke={color ?? c.primary} strokeWidth={p.w} strokeLinecap="round" strokeLinejoin="round" />)}
+		<Svg width={size} height={size} viewBox={`0 0 ${MARK_BOX} ${MARK_BOX}`}>
+			{MARK_PATHS.map((d) => <Path key={d} d={d} fill={color ?? c.primary} />)}
 		</Svg>
 	);
 }

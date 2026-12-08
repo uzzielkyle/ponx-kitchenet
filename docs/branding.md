@@ -3,7 +3,7 @@
 Personality: **homey + premium**. Warm, calm, uncluttered. Purple is reserved for actions, highlights, and the brand mark. No decoration, patterns, or emoji in UI chrome.
 
 ## 1. Logo
-- **Mark:** a simple chef hat (toque) outline, rounded strokes, with "PK" set inside the hat band. Single color, works at 24px.
+- **Mark:** a solid chef hat (classic toque, three puffs), no outlines, with "PK" (Plus Jakarta Sans ExtraBold, as paths) knocked out of the hat band. Single color, works at 24px. App/store/social logo: white mark on a #7C3AED rounded square; files and sizes in `branding/README.md` (owner decision 2026-12-08).
 - **Wordmark:** "Ponx's Kitche**N**et" in Plus Jakarta Sans. "Ponx's Kitche" in text color, **"Net"** in primary purple (#7C3AED), SemiBold. The capital N stays capitalized.
 - **Lockups:** horizontal (mark left, wordmark right, gap = 0.5× mark height) and stacked (mark above, centered).
 - Clear space: ≥ height of the "P" on all sides. Min sizes: mark 24px, horizontal lockup 120px wide.
