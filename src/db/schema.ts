@@ -84,9 +84,10 @@ export const corrections = sqliteTable('corrections', {
 	...sync,
 	target_table: text('target_table').notNull(),
 	target_id: text('target_id').notNull(),
-	kind: text('kind', { enum: ['void', 'adjust', 'merge'] }).notNull(),
+	kind: text('kind', { enum: ['void', 'adjust', 'merge', 'opening'] }).notNull(),
 	amount: integer('amount'), // centavos, for 'adjust' (+ charge, - credit)
 	into_id: text('into_id'), // for 'merge'
+	effective_at: text('effective_at'), // for 'opening': the date the old balance was as of
 	reason: text('reason'),
 });
 export const shift_closes = sqliteTable('shift_closes', {

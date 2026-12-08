@@ -80,3 +80,21 @@ test('orders count toward utang only once delivered; money paid before delivery 
 	assert.equal(L.orders.get('o1')?.status, 'partial');
 	assert.equal(balanceBefore(L, 'o2'), 10000, 'slip for the undelivered order shows the current balance as previous');
 });
+
+const opening = (id: string, cust: string, amount: number, at = day(1, 0)): LCorrection => ({ id, targetTable: 'customers', targetId: cust, kind: 'opening', amount, intoId: null, at, reason: null });
+
+test('opening utang is paid first (oldest), opening credit pays new orders, voided opening is ignored', () => {
+	const L = buildLedgers({ ...base, corrections: [opening('op', 'ana', 50000)], orders: [o('A1', 'ana', 3, 20000)], payments: [p('pa', 'ana', 4, 50000)] });
+	const ana = L.get('ana')!;
+	assert.equal(ana.balance, 20000);
+	assert.equal(ana.orders.get('op')!.status, 'paid', 'old utang paid before the newer order');
+	assert.equal(ana.orders.get('A1')!.status, 'unpaid');
+	assert.deepEqual(ana.timeline.map((e) => e.kind), ['opening', 'order', 'payment']);
+
+	const ben = buildLedgers({ ...base, corrections: [opening('ob', 'ben', -15000)], orders: [o('B1', 'ben', 2, 10000)], payments: [] }).get('ben')!;
+	assert.equal(ben.balance, -5000);
+	assert.equal(ben.orders.get('B1')!.status, 'paid');
+
+	const voided: LCorrection = { id: 'v', targetTable: 'corrections', targetId: 'op', kind: 'void', amount: null, intoId: null, at: day(5), reason: 'typo' };
+	assert.equal(buildLedgers({ ...base, corrections: [opening('op', 'ana', 50000), voided], orders: [], payments: [] }).get('ana'), undefined);
+});

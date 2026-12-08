@@ -14,7 +14,7 @@ export const allCustomersQuery = () => db.select().from(customers).where(isNull(
 
 type OrderRows = Awaited<ReturnType<ReturnType<typeof ledgerOrderRowsQuery>['all']>>;
 type CustomerRows = Awaited<ReturnType<ReturnType<typeof allCustomersQuery>['all']>>;
-type CorrectionRow = { id: string; target_table: string; target_id: string; kind: 'void' | 'adjust' | 'merge'; amount: number | null; into_id: string | null; updated_at: string; reason: string | null };
+type CorrectionRow = { id: string; target_table: string; target_id: string; kind: 'void' | 'adjust' | 'merge' | 'opening'; amount: number | null; into_id: string | null; effective_at: string | null; updated_at: string; reason: string | null };
 
 /** `marked`: order ids a Field phone marked delivered (delivery_events). */
 export function toLedgerInput(rows: OrderRows, pays: Payment[], corr: CorrectionRow[], cust: CustomerRows, marked: Set<string>) {
@@ -28,7 +28,7 @@ export function toLedgerInput(rows: OrderRows, pays: Payment[], corr: Correction
 	return {
 		orders: [...map.values()],
 		payments: pays.map((p): LPayment => ({ id: p.id, customerId: p.customer_id, orderId: p.order_id, amount: p.amount, at: p.paid_at, number: p.number, method: p.method })),
-		corrections: corr.map((c): LCorrection => ({ id: c.id, targetTable: c.target_table, targetId: c.target_id, kind: c.kind, amount: c.amount, intoId: c.into_id, at: c.updated_at, reason: c.reason })),
+		corrections: corr.map((c): LCorrection => ({ id: c.id, targetTable: c.target_table, targetId: c.target_id, kind: c.kind, amount: c.amount, intoId: c.into_id, at: c.effective_at ?? c.updated_at, reason: c.reason })),
 		customers: cust.map((c): LCustomer => ({ id: c.id, name: c.name, mergedIntoId: c.merged_into_id })),
 	};
 }

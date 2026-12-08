@@ -58,7 +58,7 @@ export default function CustomerLedger() {
 			{[...(l?.timeline ?? [])].reverse().map((e, i) => (
 				<View key={i} className="flex-row items-center gap-3 py-2 border-b border-border">
 					<View className="flex-1">
-						<Txt>{e.kind === 'order' ? `Order ${e.ref}` : e.kind === 'payment' ? `Bayad ${e.ref}` : e.ref}</Txt>
+						<Txt>{e.kind === 'order' ? `Order ${e.ref}` : e.kind === 'payment' ? `Bayad ${e.ref}` : e.kind === 'opening' ? (e.amount > 0 ? 'Old utang (before the app)' : 'Old credit (before the app)') : e.ref}</Txt>
 						<Txt variant="caption" className="text-muted">{toManilaInput(e.at)}</Txt>
 					</View>
 					<View className="items-end">

@@ -34,10 +34,10 @@ export function recordPayment(input: PaymentInput): string {
 }
 
 /** Corrections are new rows (instructions §4): the original stays for the audit trail. */
-export function addCorrection(c: { target_table: string; target_id: string; kind: 'void' | 'adjust' | 'merge'; amount?: number | null; into_id?: string | null; reason?: string | null }): string {
+export function addCorrection(c: { target_table: string; target_id: string; kind: 'void' | 'adjust' | 'merge' | 'opening'; amount?: number | null; into_id?: string | null; effective_at?: string | null; reason?: string | null }): string {
 	return db.transaction((tx) => {
 		const s = stampNew(tx);
-		tx.insert(corrections).values({ ...s, amount: null, into_id: null, reason: null, ...c }).run();
+		tx.insert(corrections).values({ ...s, amount: null, into_id: null, effective_at: null, reason: null, ...c }).run();
 		return s.id;
 	});
 }

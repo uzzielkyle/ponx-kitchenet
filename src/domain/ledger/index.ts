@@ -7,7 +7,7 @@ export const hasKulang = (lines: { qty: number; filled_qty: number | null; resol
 /** `delivered`: only delivered orders count toward utang (decided 2026-12-08); before that they are expected, not owed. */
 export interface LOrder { id: string; customerId: string; at: string; number: string; charge: number; cancelled: boolean; delivered: boolean }
 export interface LPayment { id: string; customerId: string; orderId: string | null; amount: number; at: string; number: string; method: string }
-export interface LCorrection { id: string; targetTable: string; targetId: string; kind: 'void' | 'adjust' | 'merge'; amount: number | null; intoId: string | null; at: string; reason: string | null }
+export interface LCorrection { id: string; targetTable: string; targetId: string; kind: 'void' | 'adjust' | 'merge' | 'opening'; amount: number | null; intoId: string | null; at: string; reason: string | null }
 export interface LCustomer { id: string; name: string; mergedIntoId: string | null }
 
 /** Follows merged_into_id and Main's merge corrections to the surviving customer (cycle-safe). */
@@ -33,7 +33,7 @@ export interface CustomerLedger {
 	adjustments: number;
 	orders: Map<string, OrderPay>;
 	oldestUnpaidAt: string | null;
-	timeline: { at: string; kind: 'order' | 'payment' | 'adjust'; ref: string; amount: number; running: number }[];
+	timeline: { at: string; kind: 'order' | 'payment' | 'adjust' | 'opening'; ref: string; amount: number; running: number }[];
 }
 
 export interface LedgerInput { orders: LOrder[]; payments: LPayment[]; corrections: LCorrection[]; customers: LCustomer[] }
@@ -50,6 +50,13 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 	const payments = input.payments.filter((p) => !voided.has(`payments:${p.id}`)).map((p) => ({ ...p, customerId: canon(p.customerId) }));
 	const adjusts = input.corrections.filter((c) => c.kind === 'adjust' && c.targetTable === 'customers' && c.amount && !voided.has(`corrections:${c.id}`))
 		.map((c) => ({ ...c, customerId: canon(c.targetId) }));
+	// Opening balance (utang/credit from before the app): utang behaves as the oldest order, credit as money paid in advance.
+	for (const c of input.corrections) {
+		if (c.kind !== 'opening' || c.targetTable !== 'customers' || !c.amount || voided.has(`corrections:${c.id}`)) continue;
+		const base = { id: c.id, customerId: canon(c.targetId), at: c.at, number: OPENING_REF };
+		if (c.amount > 0) orders.push({ ...base, charge: c.amount, cancelled: false, delivered: true });
+		else payments.push({ ...base, orderId: null, amount: -c.amount, method: 'opening' });
+	}
 
 	const ids = new Set([...orders.map((o) => o.customerId), ...payments.map((p) => p.customerId), ...adjusts.map((a) => a.customerId)]);
 	const out = new Map<string, CustomerLedger>();
@@ -84,8 +91,8 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 		const payTotal = ps.reduce((s, p) => s + p.amount, 0);
 		const adj = as.reduce((s, a) => s + a.amount!, 0);
 		const events = [
-			...os.map((o) => ({ at: o.at, id: o.id, kind: 'order' as const, ref: o.number, amount: o.charge })),
-			...ps.map((p) => ({ at: p.at, id: p.id, kind: 'payment' as const, ref: p.number, amount: -p.amount })),
+			...os.map((o) => ({ at: o.at, id: o.id, kind: o.number === OPENING_REF ? 'opening' as const : 'order' as const, ref: o.number, amount: o.charge })),
+			...ps.map((p) => ({ at: p.at, id: p.id, kind: p.number === OPENING_REF ? 'opening' as const : 'payment' as const, ref: p.number, amount: -p.amount })),
 			...as.map((a) => ({ at: a.at, id: a.id, kind: 'adjust' as const, ref: a.reason ?? 'Adjustment', amount: a.amount! })),
 		].sort(byTime);
 		let running = 0;
@@ -97,6 +104,8 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 	}
 	return out;
 }
+
+export const OPENING_REF = 'Opening balance';
 
 export type CustomerStatus = 'paid' | 'unpaid' | 'credit';
 export const customerStatus = (balance: number): CustomerStatus => (balance > 0 ? 'unpaid' : balance < 0 ? 'credit' : 'paid');

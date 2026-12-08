@@ -1,0 +1,1 @@
+ALTER TABLE `corrections` ADD `effective_at` text;

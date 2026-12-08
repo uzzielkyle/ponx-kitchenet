@@ -1,12 +1,13 @@
 import { View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { BookOpen, ChevronRight, ClipboardCheck, RefreshCw, Settings, Smartphone, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, ChevronRight, ClipboardCheck, RefreshCw, Settings, Smartphone, Users, type LucideIcon } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Card } from '@/ui/bits';
 import { useColors } from '@/ui/useColors';
 
 const LINKS: [string, string, LucideIcon, Href][] = [
+	['Customers', 'Add customers and their old utang or credit', Users, '/(main)/more/customers'],
 	['Glossary', 'Dishes, photos and prices', BookOpen, '/(main)/more/glossary'],
 	['Field phones', 'Pair, allocate, revoke', Smartphone, '/(main)/more/fields'],
 	['Sync', 'Exchange data with a Field phone', RefreshCw, '/(main)/more/sync'],
