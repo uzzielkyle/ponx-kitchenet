@@ -98,3 +98,11 @@ test('opening utang is paid first (oldest), opening credit pays new orders, void
 	const voided: LCorrection = { id: 'v', targetTable: 'corrections', targetId: 'op', kind: 'void', amount: null, intoId: null, at: day(5), reason: 'typo' };
 	assert.equal(buildLedgers({ ...base, corrections: [opening('op', 'ana', 50000), voided], orders: [], payments: [] }).get('ana'), undefined);
 });
+
+test('orderDeltas: replace = − one dish, + another; removal keeps the charged price; no change writes nothing', async () => {
+	const { orderDeltas } = await import('./index.ts');
+	const lines = [{ menuItemId: 'a', served: 3, unitPrice: 100 }, { menuItemId: 'a', served: -1, unitPrice: 100 }, { menuItemId: 'b', served: 1, unitPrice: 50 }];
+	const d = orderDeltas(lines, { a: 0, b: 1, c: 2 }, (id) => (id === 'c' ? 80 : 999));
+	assert.deepEqual(d, [{ menuItemId: 'a', qty: -2, unitPrice: 100 }, { menuItemId: 'c', qty: 2, unitPrice: 80 }]);
+	assert.throws(() => orderDeltas([], { x: 1 }, () => undefined), /not found/);
+});

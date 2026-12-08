@@ -8,7 +8,7 @@ import { findOrCreateCustomer } from './customers';
 import { orderLinesWithNames } from './orders';
 import { peso } from '../../domain/money.ts';
 
-export type AuditTable = 'orders' | 'payments' | 'delivery_events';
+export type AuditTable = 'orders' | 'payments' | 'delivery_events' | 'order_lines';
 /** One thing a Field phone did that Mom accepts (counts) or rejects (void correction). `dupe`: another Field phone did the same order. */
 export interface AuditItem { table: AuditTable; id: string; label: string; food: string; dupe: string | null }
 
@@ -31,7 +31,7 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 	const items = db.select({ id: menu_items.id, name: dishes.name }).from(menu_items)
 		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
 		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at))).all();
-	const vo = voidedIds('orders'), vp = voidedIds('payments'), ve = voidedIds('delivery_events');
+	const vo = voidedIds('orders'), vp = voidedIds('payments'), ve = voidedIds('delivery_events'), vl = voidedIds('order_lines');
 	const names = new Map(db.select().from(customers).all().map((c) => [c.id, c.name]));
 	const labels = new Map(db.select().from(devices).all().map((d) => [d.id, d.label]));
 	const me = getSetting('device_id');
@@ -42,7 +42,19 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 	const pays = allPays.filter((p) => p.origin_device_id === fieldId && !p.audited_at);
 	const allEvents = db.select().from(delivery_events).where(isNull(delivery_events.deleted_at)).all().filter((e) => !ve.has(e.id));
 	const events = allEvents.filter((e) => e.field_id === fieldId && !e.audited_at);
-	const orderNo = new Map(db.select({ id: orders.id, number: orders.number, customer: orders.customer_id }).from(orders).all().map((o) => [o.id, o]));
+	const orderNo = new Map(db.select({ id: orders.id, number: orders.number, customer: orders.customer_id, origin: orders.origin_device_id, updated: orders.updated_at }).from(orders).all().map((o) => [o.id, o]));
+	// +/− lines a Field phone added to Main's pre-orders (replace / remove / add at the door).
+	const allChanges = db.select().from(order_lines).where(isNull(order_lines.deleted_at)).all()
+		.filter((l) => !vl.has(l.id) && orderNo.get(l.order_id)?.origin === me && l.origin_device_id !== me);
+	const changes = allChanges.filter((l) => l.origin_device_id === fieldId && !l.audited_at);
+	const mainLines = changes.length ? db.select().from(order_lines).where(eq(order_lines.origin_device_id, me ?? '')).all() : [];
+	const dishOf = new Map(db.select({ id: menu_items.id, name: dishes.name }).from(menu_items).innerJoin(dishes, eq(dishes.id, menu_items.dish_id)).all().map((d) => [d.id, d.name]));
+	// Both kept, Mom picks (decided 2026-12-08): flag when Mom or another Field phone also changed that order.
+	const changeConflict = (l: typeof changes[number]) => {
+		const momToo = [orderNo.get(l.order_id)?.updated ?? '', ...mainLines.filter((m) => m.order_id === l.order_id).map((m) => m.updated_at)].some((t) => t > l.updated_at);
+		const others = other(allChanges.map((x) => ({ order: x.order_id, by: x.origin_device_id })), l.order_id);
+		return [momToo ? 'Mom also changed this order' : '', others ? `${others} also changed it` : ''].filter(Boolean).join('; ') || null;
+	};
 	// Same order collected/delivered by another Field phone (Main's own rows are not duplicates).
 	const other = (rows: { order: string | null; by: string }[], orderId: string | null) => {
 		const by = rows.filter((r) => r.order && r.order === orderId && r.by !== fieldId && labels.has(r.by) && r.by !== me).map((r) => labels.get(r.by)!);
@@ -69,6 +81,10 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 				food: food(p.order_id),
 				dupe: other(allPays.map((x) => ({ order: x.order_id, by: x.origin_device_id })), p.order_id),
 			})),
+			...changes.map((l): AuditItem => {
+				const o = orderNo.get(l.order_id);
+				return { table: 'order_lines', id: l.id, label: `Change ${o?.number ?? '?'} · ${names.get(o?.customer ?? '') ?? '?'} · ${l.qty > 0 ? '+' : ''}${l.qty} × ${dishOf.get(l.menu_item_id) ?? '?'} (${peso(l.qty * l.unit_price)})`, food: food(l.order_id), dupe: changeConflict(l) };
+			}),
 			...events.map((e): AuditItem => {
 				const o = orderNo.get(e.order_id);
 				return { table: 'delivery_events', id: e.id, label: `Delivered ${o?.number ?? '?'} · ${names.get(o?.customer ?? '') ?? '?'}`, food: food(e.order_id), dupe: other(allEvents.map((x) => ({ order: x.order_id, by: x.field_id })), e.order_id) };
@@ -102,7 +118,7 @@ export function nameToWalkin(fieldCustomerId: string): void {
 	mergeCustomers(fieldCustomerId, db.transaction((tx) => findOrCreateCustomer(tx, 'Walk-in')));
 }
 
-const tables = { orders, payments, delivery_events } as const;
+const tables = { orders, payments, delivery_events, order_lines } as const;
 const setAudited = (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], table: AuditTable, ids: string[], at: string | null) => {
 	if (!ids.length) return;
 	const t = tables[table];

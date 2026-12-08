@@ -66,8 +66,10 @@ export function ownershipError(store: SyncStore, sender: string, w: WireRow): st
 		if (t === 'orders' && r.source !== 'walkin') return 'Field phones only create walk-in orders';
 		if (t === 'order_lines') {
 			// Orders apply before lines, so a parent from this batch is already in the store only if it was accepted.
+			// A Field phone may also change Main's pre-orders by adding its own +/− lines (decided 2026-12-08).
 			const parent = store.get('orders', String(r.order_id));
-			if (!parent || parent.origin_device_id !== sender) return 'line for an order the Field phone does not own';
+			const ok = parent && (parent.origin_device_id === sender || (parent.origin_device_id === store.selfId && parent.source === 'online'));
+			if (!ok) return 'line for an order the Field phone may not change';
 		}
 		if (t === 'delivery_events' && r.field_id !== sender) return 'delivery mark for another Field phone';
 	} else {
@@ -130,7 +132,7 @@ export function handleAnswer(field: SyncStore, msg: Msg): AnswerResult {
 		const keep = new Set(msg.batch.scope_orders);
 		for (const id of field.mainOrderIds()) {
 			if (keep.has(id)) continue;
-			for (const l of field.lineIdsOf(id)) field.remove('order_lines', l);
+			for (const l of field.lineIdsOf(id)) if (field.get('order_lines', l)?.origin_device_id !== field.selfId) field.remove('order_lines', l); // own changes stay until sent
 			field.remove('orders', id);
 		}
 		const c = field.cursor(field.mainId);

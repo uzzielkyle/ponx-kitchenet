@@ -122,3 +122,15 @@ export function balanceBefore(l: CustomerLedger | undefined, orderRef: string): 
 	if (i < 0) return l.balance; // not delivered yet: everything owed so far comes before it
 	return i === 0 ? 0 : l.timeline[i - 1]!.running;
 }
+
+/** Field order change: the +/− line per item that turns what is served now into `served`. Removals keep the charged price. */
+export function orderDeltas(lines: { menuItemId: string; served: number; unitPrice: number }[], served: Record<string, number>, menuPrice: (itemId: string) => number | undefined): { menuItemId: string; qty: number; unitPrice: number }[] {
+	return Object.entries(served).flatMap(([menuItemId, want]) => {
+		const mine = lines.filter((l) => l.menuItemId === menuItemId);
+		const qty = want - mine.reduce((t, l) => t + l.served, 0);
+		const unitPrice = mine[0]?.unitPrice ?? menuPrice(menuItemId);
+		if (!qty) return [];
+		if (unitPrice === undefined) throw new Error('Menu item not found');
+		return [{ menuItemId, qty, unitPrice }];
+	});
+}

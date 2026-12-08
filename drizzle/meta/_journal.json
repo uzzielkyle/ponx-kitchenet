@@ -50,6 +50,13 @@
       "when": 1796708514933,
       "tag": "0006_giant_morgan_stark",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796711966593,
+      "tag": "0007_burly_ser_duncan",
+      "breakpoints": true
     }
   ]
 }

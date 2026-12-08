@@ -31,6 +31,7 @@ export default function Sell() {
 	const total = rows.reduce((t, r) => t + (cart[r.id] ?? 0) * r.price, 0);
 
 	if (!menu) return <Screen title="Sell"><EmptyState icon={ShoppingBag} text="No menu for today yet. Sync with the Main phone to get today’s menu." action="Sync now" onAction={() => router.push('/(field)/sync')} /></Screen>;
+	if (menu.status === 'closed') return <Screen title="Sell"><EmptyState icon={Lock} text="Mom ended this day. No more sales on this menu." /></Screen>;
 	if (locked) return <Screen title="Sell"><EmptyState icon={Lock} text="Shift ended. Selling opens again when the next menu arrives. Sync so Main can audit." action="Sync now" onAction={() => router.push('/(field)/sync')} /></Screen>;
 
 	const save = () => {

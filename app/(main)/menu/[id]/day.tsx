@@ -57,7 +57,7 @@ export default function DaySummary() {
 			orders: groupOrders(rows).filter((v) => !voided.has(`orders:${v.order.id}`)).map((v) => ({
 				id: v.order.id, number: v.order.number, customer: v.customer, device: v.order.origin_device_id, source: v.order.source,
 				cancelled: v.order.status === 'cancelled', delivered: v.order.status === 'delivered' || marked.has(v.order.id),
-				lines: v.lines.map((l) => ({ menuItemId: l.menu_item_id, qty: l.qty, filled: l.filled_qty, unitPrice: l.unit_price })),
+				lines: v.lines.filter((l) => !voided.has(`order_lines:${l.id}`)).map((l) => ({ menuItemId: l.menu_item_id, qty: l.qty, filled: l.filled_qty, unitPrice: l.unit_price })),
 			})),
 			payments: payments.map((p) => p.payment).filter((p) => !voided.has(`payments:${p.id}`))
 				.map((p) => ({ id: p.id, device: p.origin_device_id, method: p.method, amount: p.amount, day: toManilaInput(p.paid_at).slice(0, 10), orderId: p.order_id })),

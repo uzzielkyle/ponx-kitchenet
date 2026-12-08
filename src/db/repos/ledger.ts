@@ -18,12 +18,14 @@ type CorrectionRow = { id: string; target_table: string; target_id: string; kind
 
 /** `marked`: order ids a Field phone marked delivered (delivery_events). */
 export function toLedgerInput(rows: OrderRows, pays: Payment[], corr: CorrectionRow[], cust: CustomerRows, marked: Set<string>) {
+	// A Field change line Mom rejected in Audit does not charge.
+	const voidedLines = new Set(corr.filter((c) => c.kind === 'void' && c.target_table === 'order_lines').map((c) => c.target_id));
 	const map = new Map<string, LOrder>();
 	for (const r of rows) {
 		if (!r.order.customer_id) continue;
 		let o = map.get(r.order.id);
 		if (!o) map.set(r.order.id, (o = { id: r.order.id, customerId: r.order.customer_id, at: r.order.received_at, number: r.order.number, charge: 0, cancelled: r.order.status === 'cancelled', delivered: r.order.status === 'delivered' || marked.has(r.order.id) }));
-		if (r.line) o.charge += lineCharge(r.line);
+		if (r.line && !voidedLines.has(r.line.id)) o.charge += lineCharge(r.line);
 	}
 	return {
 		orders: [...map.values()],

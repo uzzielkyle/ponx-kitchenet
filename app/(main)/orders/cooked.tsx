@@ -7,7 +7,7 @@ import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Field, SectionTitle } from '@/ui/bits';
 import { menuItemsQuery } from '@/db/repos/menus';
-import { orderRowsQuery } from '@/db/repos/orders';
+import { isOwnLine, orderRowsQuery } from '@/db/repos/orders';
 import { savePrepared } from '@/db/repos/capacity';
 import { allocate, demand, itemStats, type CapLine } from '@/domain/capacity';
 import { notify } from '@/platform/dialog';
@@ -23,7 +23,7 @@ export default function Prepared() {
 	const [typed, setTyped] = useState<Record<string, string>>({});
 	const show = useSnack((s) => s.show);
 
-	const lines: CapLine[] = useMemo(() => rows.filter((r) => r.line && r.order.source === 'online' && r.order.status !== 'cancelled').map((r) => ({
+	const lines: CapLine[] = useMemo(() => rows.filter((r) => isOwnLine(r) && r.order.source === 'online' && r.order.status !== 'cancelled').map((r) => ({
 		id: r.line!.id, orderId: r.order.id, receivedAt: r.order.received_at, menuItemId: r.line!.menu_item_id, qty: r.line!.qty, resolution: r.line!.resolution,
 	})), [rows]);
 	const want = demand(lines);

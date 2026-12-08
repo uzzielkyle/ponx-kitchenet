@@ -8,6 +8,7 @@ import m0003 from './0003_opening_balance.sql';
 import m0004 from './0004_collage_style_theme.sql';
 import m0005 from './0005_silent_lifeguard.sql';
 import m0006 from './0006_giant_morgan_stark.sql';
+import m0007 from './0007_burly_ser_duncan.sql';
 
   export default {
     journal,
@@ -18,7 +19,8 @@ m0002,
 m0003,
 m0004,
 m0005,
-m0006
+m0006,
+m0007
     }
   }
   

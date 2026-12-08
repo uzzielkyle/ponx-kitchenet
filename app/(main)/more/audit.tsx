@@ -74,7 +74,7 @@ export default function Audit() {
 					<Txt variant="caption" className="text-muted">Checked = counts. Unchecked = rejected (does not count; you can restore it).</Txt>
 					{s.pending.length === 0 ? <Txt className="text-muted">Nothing new from this phone.</Txt> : s.pending.map((i) => (
 						<Card key={i.id}>
-							<Toggle label={i.label} value={!off.has(i.id)} onChange={() => flip(i.id)} hint={[i.food, i.dupe ? `⚠ Also done by ${i.dupe}. Keep one.` : ''].filter(Boolean).join('\n') || undefined} />
+							<Toggle label={i.label} value={!off.has(i.id)} onChange={() => flip(i.id)} hint={[i.food, i.dupe ? (i.table === 'order_lines' ? `⚠ ${i.dupe}. Keep the right one.` : `⚠ Also done by ${i.dupe}. Keep one.`) : ''].filter(Boolean).join('\n') || undefined} />
 						</Card>
 					))}
 				</>

@@ -1,6 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, Tabs } from 'expo-router';
-import { CalendarDays, ChartBar, RefreshCw, ShoppingBag, Truck } from 'lucide-react-native';
+import { HandCoins, RefreshCw, ShoppingBag, Truck } from 'lucide-react-native';
 import { useApp } from '@/state/app';
 import { useColors } from '@/ui/useColors';
 import { TabIcon } from '@/ui/TabIcon';
@@ -22,9 +22,8 @@ export default function FieldLayout() {
 				tabBarLabelStyle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
 			}}>
 				<Tabs.Screen name="sell" options={{ title: 'Sell', tabBarIcon: ({ focused }) => <TabIcon icon={ShoppingBag} focused={focused} /> }} />
-				<Tabs.Screen name="deliveries" options={{ title: 'Deliver', tabBarIcon: ({ focused }) => <TabIcon icon={Truck} focused={focused} /> }} />
-				<Tabs.Screen name="today" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon={CalendarDays} focused={focused} /> }} />
-				<Tabs.Screen name="summary" options={{ title: 'Summary', tabBarIcon: ({ focused }) => <TabIcon icon={ChartBar} focused={focused} /> }} />
+				<Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: ({ focused }) => <TabIcon icon={Truck} focused={focused} /> }} />
+				<Tabs.Screen name="benta" options={{ title: 'Benta', tabBarIcon: ({ focused }) => <TabIcon icon={HandCoins} focused={focused} /> }} />
 				<Tabs.Screen name="sync" options={{ title: 'Sync', tabBarIcon: ({ focused }) => <TabIcon icon={RefreshCw} focused={focused} /> }} />
 			</Tabs>
 		</FieldModeContext.Provider>

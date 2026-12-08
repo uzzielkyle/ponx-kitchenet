@@ -1,0 +1,1 @@
+ALTER TABLE `order_lines` ADD `audited_at` text;

@@ -8,7 +8,7 @@ import { Button } from './Button';
 import { Card, Chip, SectionTitle } from './bits';
 import { useSnack } from './snackbar';
 import { menuItemsQuery } from '@/db/repos/menus';
-import { clearResolution, orderRowsQuery, resolveLine, type KulangAction } from '@/db/repos/orders';
+import { clearResolution, isOwnLine, orderRowsQuery, resolveLine, type KulangAction } from '@/db/repos/orders';
 import { itemStats, kulangLines, kulangMessage, suggestReplacements, type CapLine } from '@/domain/capacity';
 import { peso } from '@/domain/money';
 import { notify } from '@/platform/dialog';
@@ -22,7 +22,7 @@ export function OrderKulang({ menuId, orderId }: { menuId: string; orderId: stri
 	const show = useSnack((s) => s.show);
 
 	const { queue, resolved, candidates, byItem, who } = useMemo(() => {
-		const online = rows.filter((r) => r.line && r.order.source === 'online' && r.order.status !== 'cancelled');
+		const online = rows.filter((r) => isOwnLine(r) && r.order.source === 'online' && r.order.status !== 'cancelled');
 		const replacements = new Set(online.map((r) => r.line!.replaced_by_line_id).filter(Boolean));
 		const lines: CapLine[] = online.map((r) => ({ id: r.line!.id, orderId: r.order.id, receivedAt: r.order.received_at, menuItemId: r.line!.menu_item_id, qty: r.line!.qty, resolution: r.line!.resolution, isReplacement: replacements.has(r.line!.id) }));
 		const filled = new Map(online.map((r) => [r.line!.id, r.line!.filled_qty]));

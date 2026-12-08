@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { Check, Phone, Truck } from 'lucide-react-native';
+import { Check, Pencil, Phone, Truck } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Choices, EmptyState, Field } from '@/ui/bits';
+import { Card, Chip, Choices, EmptyState, Field, SectionTitle, Stepper } from '@/ui/bits';
 import { useField } from '@/ui/useField';
 import { usePayQr } from '@/ui/PayQr';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { useSnack } from '@/ui/snackbar';
-import { collect, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
+import { changeOrder, collect, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
 import { type Method } from '@/db/repos/payments';
 import { balanceSnapshot } from '@/sync/service';
 import { parsePeso } from '@/domain/money.parse';
@@ -19,8 +19,10 @@ import { lineCharge } from '@/domain/ledger';
 import { notify } from '@/platform/dialog';
 import { toManilaInput } from '@/domain/dates';
 
-export default function Deliveries() {
-	const { mainId, pays, today, locked } = useField(true);
+/** Field Orders: Mom's pre-orders to deliver (change at the door, also after delivery) and this phone's walk-in sales. */
+export default function FieldOrders() {
+	const { mainId, pays, today, locked, rows: menuRows, sold } = useField(true);
+	const [editing, setEditing] = useState<{ id: string; served: Record<string, number> } | null>(null);
 	const { data: rows } = useLiveQuery(deliveriesQuery(mainId));
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
 	const show = useSnack((s) => s.show);
@@ -32,12 +34,19 @@ export default function Deliveries() {
 	const snap = balanceSnapshot();
 
 	const orders = useMemo(() => {
-		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; address: string | null; phone: string | null; lines: string[]; amount: number }>();
+		type Item = { name: string; served: number; ordered: number; short: number };
+		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; address: string | null; phone: string | null; items: Map<string, Item>; amount: number }>();
 		for (const r of rows) {
 			if (r.order.menu_id !== today?.id) continue;
-			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', address: r.address, phone: r.phone, lines: [], amount: 0 };
-			if (r.line && r.item) o.lines.push(`${r.line.filled_qty ?? r.line.qty} × ${r.item}`);
-			if (r.line) o.amount += lineCharge(r.line);
+			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', address: r.address, phone: r.phone, items: new Map(), amount: 0 };
+			if (r.line) {
+				const it = o.items.get(r.line.menu_item_id) ?? { name: r.item ?? '?', served: 0, ordered: 0, short: 0 };
+				it.served += r.line.filled_qty ?? r.line.qty;
+				// Mom's kulang (as of the last sync): her line filled less than ordered and not yet handled.
+				if (r.line.origin_device_id === r.order.origin_device_id) { it.ordered += r.line.qty; if (!r.line.resolution && r.line.filled_qty !== null) it.short += Math.max(0, r.line.qty - r.line.filled_qty); }
+				o.items.set(r.line.menu_item_id, it);
+				o.amount += lineCharge(r.line);
+			}
 			m.set(r.order.id, o);
 		}
 		return [...m.values()];
@@ -60,9 +69,18 @@ export default function Deliveries() {
 		} catch (e) { notify((e as Error).message); }
 	};
 
-	if (!orders.length) return <Screen title="Deliveries"><EmptyState icon={Truck} text={today ? 'No deliveries for today. Sync to get new ones.' : 'No menu for today yet. Sync to get today’s deliveries.'} /></Screen>;
+	// This phone's own walk-in sales on today's menu, newest first.
+	const dish = new Map(menuRows.map((r) => [r.id, r.name]));
+	const walkins = [...sold.filter((s) => s.order.menu_id === today?.id).reduce((m, s) => {
+		const w = m.get(s.order.id) ?? { number: s.order.number, at: s.order.received_at, items: [] as string[], total: 0 };
+		w.items.push(`${s.line.filled_qty ?? s.line.qty} × ${dish.get(s.line.menu_item_id) ?? '?'}`);
+		w.total += lineCharge(s.line);
+		return m.set(s.order.id, w);
+	}, new Map<string, { number: string; at: string; items: string[]; total: number }>())].sort((a, b) => b[1].at.localeCompare(a[1].at));
+
 	return (
-		<Screen title="Deliveries">
+		<Screen title="Orders">
+			{!orders.length ? <EmptyState icon={Truck} text={today ? 'No pre-orders for today. Sync to get new ones.' : 'No menu for today yet. Sync to get today’s orders.'} /> : <SectionTitle>Pre-orders to deliver</SectionTitle>}
 			{locked ? <Txt className="text-warning-ink">Shift ended. Deliveries and bayad are locked until the next menu arrives.</Txt> : null}
 			{snap.at ? <Txt variant="caption" className="text-muted">Balances as of last sync {toManilaInput(snap.at).slice(11)}</Txt> : null}
 			{orders.map((o) => {
@@ -77,7 +95,30 @@ export default function Deliveries() {
 						</View>
 						{o.address ? <Txt className="text-muted">{o.address}</Txt> : null}
 						{o.phone ? <Button variant="tertiary" icon={Phone} label={`Call ${o.phone}`} onPress={() => Linking.openURL(`tel:${o.phone}`)} /> : null}
-						{o.lines.map((l, i) => <Txt key={i}>{l}</Txt>)}
+						{[...o.items].filter(([, it]) => it.served || it.ordered).map(([k, it]) => (
+							<View key={k} className="flex-row items-center gap-2">
+								<Txt className="flex-1">{it.served} × {it.name}{it.served !== it.ordered ? ` (ordered ${it.ordered})` : ''}</Txt>
+								{it.short ? <Chip status="kulang" label={`Kulang ${it.short}`} /> : null}
+							</View>
+						))}
+						{editing?.id === o.id ? (
+							<View className="gap-2">
+								<Txt variant="caption" className="text-muted">Set what the customer gets. Lower a dish to remove it; raise another to replace or add.</Txt>
+								{menuRows.map((mr) => (
+									<View key={mr.id} className="flex-row items-center justify-between gap-2">
+										<Txt className="flex-1">{mr.name} · {peso(mr.price)}</Txt>
+										<Stepper label={mr.name} value={editing.served[mr.id] ?? 0} onChange={(v) => setEditing({ ...editing, served: { ...editing.served, [mr.id]: v } })} />
+									</View>
+								))}
+								<View className="flex-row gap-2">
+									<Button className="flex-1" variant="secondary" label="Cancel" onPress={() => setEditing(null)} />
+									<Button className="flex-1" label="Save change" onPress={() => { try { changeOrder(o.id, editing.served); show(`${o.number} changed`); setEditing(null); } catch (e) { notify((e as Error).message); } }} />
+								</View>
+							</View>
+						) : (
+							<Button small variant="tertiary" icon={Pencil} label="Change order (kulang, replace, add)" disabled={locked}
+								onPress={() => setEditing({ id: o.id, served: Object.fromEntries([...o.items].map(([k, it]) => [k, it.served])) })} />
+						)}
 						<View className="flex-row justify-between"><Txt className="text-muted">This order</Txt><Money>{peso(o.amount)}</Money></View>
 						{p !== 0 ? <View className="flex-row justify-between"><Txt className="text-muted">{p > 0 ? 'Previous utang' : 'Credit'}</Txt><Money>{peso(Math.abs(p))}</Money></View> : null}
 						<View className="flex-row justify-between items-center">
@@ -103,6 +144,13 @@ export default function Deliveries() {
 					</Card>
 				);
 			})}
+			{walkins.length ? <SectionTitle>Walk-in sales (this phone)</SectionTitle> : null}
+			{walkins.map(([id, w]) => (
+				<Card key={id} className="gap-1 p-3">
+					<View className="flex-row justify-between"><Txt variant="heading">{w.number}</Txt><Money>{peso(w.total)}</Money></View>
+					<Txt variant="caption" className="text-muted">{toManilaInput(w.at).slice(11)} · {w.items.join(', ')}</Txt>
+				</Card>
+			))}
 		</Screen>
 	);
 }

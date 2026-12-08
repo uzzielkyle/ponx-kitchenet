@@ -80,7 +80,8 @@ export function updateOrder(id: string, input: OrderInput): void {
 
 /** Upserts one line per menu item; qty 0 soft-deletes. Unit price is fixed when the line is first added. */
 function writeLines(tx: Tx, orderId: string, lines: OrderInput['lines']) {
-	const existing = tx.select().from(order_lines).where(and(eq(order_lines.order_id, orderId), isNull(order_lines.deleted_at))).all();
+	// Only Main's own lines: a Field phone's +/− change lines on this order stay as they are.
+	const existing = tx.select().from(order_lines).where(and(eq(order_lines.order_id, orderId), eq(order_lines.origin_device_id, getSetting('device_id', tx) ?? ''), isNull(order_lines.deleted_at))).all();
 	for (const l of lines) {
 		const cur = existing.find((e) => e.menu_item_id === l.menuItemId && !e.resolution);
 		if (cur) {
@@ -103,6 +104,9 @@ export function setOrderStatus(id: string, status: Order['status']): void {
 	if (o) runAllocation(o.menu_id);
 }
 
+/** Mom's own line on her order (not a Field phone's +/− change line). Prepared count and kulang use only these. */
+export const isOwnLine = (r: { line: OrderLine | null; order: Order }) => !!r.line && r.line.origin_device_id === r.order.origin_device_id;
+
 /** Recomputes filled_qty for every online line of a menu (FCFS, keeping resolutions). Writes only changes. */
 export function runAllocation(menuId: string): void {
 	db.transaction((tx) => {
@@ -111,7 +115,7 @@ export function runAllocation(menuId: string): void {
 		const rows = tx.select({ line: order_lines, order: orders }).from(order_lines)
 			.innerJoin(orders, eq(orders.id, order_lines.order_id))
 			.where(and(eq(orders.menu_id, menuId), eq(orders.source, 'online'), ne(orders.status, 'cancelled'), isNull(orders.deleted_at), isNull(order_lines.deleted_at)))
-			.all();
+			.all().filter(isOwnLine);
 		const byId = new Map(rows.map((r) => [r.line.id, r.line]));
 		const replacements = new Set(rows.map((r) => r.line.replaced_by_line_id).filter((x): x is string => !!x));
 		const capLines: CapLine[] = rows.map(({ line, order }) => ({
@@ -125,8 +129,8 @@ export function runAllocation(menuId: string): void {
 			if (f !== l.filled_qty) tx.update(order_lines).set({ filled_qty: f, ...stampUpdate(tx) }).where(eq(order_lines.id, l.id)).run();
 		}
 		// Cancelled orders charge nothing.
-		const cancelled = tx.select({ line: order_lines }).from(order_lines).innerJoin(orders, eq(orders.id, order_lines.order_id))
-			.where(and(eq(orders.menu_id, menuId), eq(orders.source, 'online'), eq(orders.status, 'cancelled'))).all();
+		const cancelled = tx.select({ line: order_lines, order: orders }).from(order_lines).innerJoin(orders, eq(orders.id, order_lines.order_id))
+			.where(and(eq(orders.menu_id, menuId), eq(orders.source, 'online'), eq(orders.status, 'cancelled'))).all().filter(isOwnLine);
 		for (const { line } of cancelled) if (line.filled_qty !== 0) tx.update(order_lines).set({ filled_qty: 0, ...stampUpdate(tx) }).where(eq(order_lines.id, line.id)).run();
 	});
 }

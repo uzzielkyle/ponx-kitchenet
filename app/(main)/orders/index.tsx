@@ -39,7 +39,7 @@ export default function Orders() {
 	const cancelled = list.filter((o) => o.order.status === 'cancelled');
 	return (
 		<Screen title="Orders"
-			footer={<Button label="New order" icon={Plus} disabled={!items.length} onPress={() => router.push({ pathname: '/(main)/orders/[id]', params: { id: 'new', menuId } })} />}>
+			footer={<Button label={menu.status === 'closed' ? 'Day ended · no new orders' : 'New order'} icon={Plus} disabled={!items.length || menu.status === 'closed'} onPress={() => router.push({ pathname: '/(main)/orders/[id]', params: { id: 'new', menuId } })} />}>
 			<MenuPicker menus={menus} current={menu} />
 			<View className="flex-row items-center justify-between">
 				<Txt variant="heading">{shortDate(menu.delivery_date)} · {open.length} {open.length === 1 ? 'order' : 'orders'}</Txt>

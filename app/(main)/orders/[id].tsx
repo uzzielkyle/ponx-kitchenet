@@ -27,7 +27,8 @@ export default function OrderEdit() {
 	const { data: people } = useLiveQuery(customersQuery());
 	const existing = useMemo(() => groupOrders(rows).find((o) => o.order.id === id), [rows, id]);
 	const show = useSnack((s) => s.show);
-	const { ledgers, input } = useLedger();
+	const { ledgers, input, corrections } = useLedger();
+	const voidedLines = new Set(corrections.filter((c) => c.kind === 'void' && c.target_table === 'order_lines').map((c) => c.target_id));
 
 	const [name, setName] = useState<string | null>(null);
 	const [qty, setQty] = useState<Record<string, number> | null>(null);
@@ -38,7 +39,7 @@ export default function OrderEdit() {
 	// Form starts from the saved order once it has loaded; local edits win after that.
 	const v = {
 		name: name ?? existing?.customer ?? '',
-		qty: qty ?? Object.fromEntries((existing?.lines ?? []).filter((l) => !l.resolution).map((l) => [l.menu_item_id, l.qty])),
+		qty: qty ?? Object.fromEntries((existing?.lines ?? []).filter((l) => !l.resolution && l.origin_device_id === existing?.order.origin_device_id).map((l) => [l.menu_item_id, l.qty])),
 		note: note ?? existing?.order.note ?? '',
 		received: received ?? toManilaInput(existing?.order.received_at ?? new Date().toISOString()),
 	};
@@ -50,9 +51,16 @@ export default function OrderEdit() {
 		if (!at) return notify('Check the received time', 'Use YYYY-MM-DD HH:MM, e.g. 2026-12-07 19:30');
 		const input = { menuId, customerName: v.name, receivedAt: at, note: v.note, assignedFieldId: null, lines: items.map((i) => ({ menuItemId: i.id, qty: v.qty[i.id] ?? 0 })) };
 		try {
-			if (existing) updateOrder(existing.order.id, input); else createOrder(input);
-			show(existing ? 'Order updated' : 'Order added');
-			router.back();
+			// Land on the saved order (decided 2026-12-08), not back on the list.
+			if (existing) {
+				updateOrder(existing.order.id, input);
+				setEditing(false); setName(null); setQty(null); setNote(null); setReceived(null);
+				show('Order updated');
+			} else {
+				const newId = createOrder(input);
+				show('Order added');
+				router.replace({ pathname: '/(main)/orders/[id]', params: { id: newId, menuId } });
+			}
 		} catch (e) { notify((e as Error).message); }
 	};
 	const cancel = async () => {
@@ -72,7 +80,7 @@ export default function OrderEdit() {
 	const person = people.find((p) => p.id === cust);
 
 	if (existing && !editing) {
-		const lineTotal = existing.lines.reduce((t, l) => t + l.qty * (items.find((i) => i.id === l.menu_item_id)?.price ?? 0), 0);
+		const lineTotal = existing.lines.filter((l) => !voidedLines.has(l.id)).reduce((t, l) => t + l.qty * (items.find((i) => i.id === l.menu_item_id)?.price ?? 0), 0);
 		return (
 			<Screen title={existing.order.number}
 				footer={status !== 'cancelled' && (!pay || pay.status !== 'paid')
@@ -87,9 +95,10 @@ export default function OrderEdit() {
 				<Card className="gap-1">
 					{existing.lines.filter((l) => l.resolution !== 'removed').map((l) => {
 						const it = items.find((i) => i.id === l.menu_item_id);
+						const fieldChange = l.origin_device_id !== existing.order.origin_device_id;
 						return (
 							<View key={l.id} className="flex-row justify-between gap-2">
-								<Txt className="flex-1">{l.qty}× {it?.name ?? '?'}{l.filled_qty !== null && l.filled_qty < l.qty ? ` (only ${l.filled_qty})` : ''}</Txt>
+								<Txt className={`flex-1 ${voidedLines.has(l.id) ? 'line-through text-muted' : ''}`}>{l.qty > 0 && fieldChange ? '+' : ''}{l.qty}× {it?.name ?? '?'}{fieldChange ? ' · changed by Field' : ''}{l.filled_qty !== null && l.filled_qty < l.qty ? ` (only ${l.filled_qty})` : ''}</Txt>
 								<Money>{peso(l.qty * l.unit_price)}</Money>
 							</View>
 						);

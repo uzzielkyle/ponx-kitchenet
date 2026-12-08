@@ -6,6 +6,7 @@ import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
 import type { Method } from './payments';
 import { addDays, todayManila } from '../../domain/dates.ts';
+import { orderDeltas } from '../../domain/ledger/index.ts';
 
 /** Field: menus it holds, newest first (only current ones are synced here). */
 export const fieldMenusQuery = () =>
@@ -21,8 +22,9 @@ export const fieldItemsQuery = (menuId: string) =>
 
 /** This phone's own walk-in lines (sold servings). */
 export const soldLinesQuery = (fieldId: string) =>
-	db.select({ line: order_lines, order: orders }).from(order_lines)
+	db.select({ line: order_lines, order: orders, customer: customers.name }).from(order_lines)
 		.innerJoin(orders, eq(orders.id, order_lines.order_id))
+		.leftJoin(customers, eq(customers.id, orders.customer_id))
 		.where(and(eq(orders.origin_device_id, fieldId), eq(orders.source, 'walkin'), ne(orders.status, 'cancelled'), isNull(order_lines.deleted_at)));
 
 export const myPaymentsQuery = (fieldId: string) =>
@@ -98,5 +100,20 @@ export function collect(customerId: string, orderId: string | null, amount: numb
 			order_id: orderId, amount, method, reference: reference.trim() || null, paid_at: new Date().toISOString(),
 		}).run();
 		return s.id;
+	});
+}
+
+/**
+ * Field changes one of Main's pre-orders (replace / remove / add, also after delivery): `served` is the new count per menu item.
+ * Writes this phone's own +/− lines (Main's rows stay untouched); they count at once and Main can reject them in Audit.
+ */
+export function changeOrder(orderId: string, served: Record<string, number>): void {
+	if (Object.values(served).some((q) => !Number.isInteger(q) || q < 0)) throw new Error('Counts must be whole numbers');
+	db.transaction((tx) => {
+		const lines = tx.select().from(order_lines).where(and(eq(order_lines.order_id, orderId), isNull(order_lines.deleted_at))).all()
+			.map((l) => ({ menuItemId: l.menu_item_id, served: l.filled_qty ?? l.qty, unitPrice: l.unit_price }));
+		for (const d of orderDeltas(lines, served, (id) => tx.select().from(menu_items).where(eq(menu_items.id, id)).get()?.price)) {
+			tx.insert(order_lines).values({ ...stampNew(tx), order_id: orderId, menu_item_id: d.menuItemId, qty: d.qty, unit_price: d.unitPrice, filled_qty: d.qty }).run();
+		}
 	});
 }

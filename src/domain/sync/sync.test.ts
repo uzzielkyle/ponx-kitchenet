@@ -157,7 +157,7 @@ test('ownership violations are dropped and reported, the rest applies', () => {
 	const { main, f1, f2 } = setup();
 	sync(main, f1);
 	f1.write('orders', { id: 'fake-online', menu_id: 'm1', source: 'online' });           // only walk-ins
-	f1.write('order_lines', { id: 'steal', order_id: 'o1', menu_item_id: 'mi1', qty: 9 }); // line on Main's order
+	f1.write('order_lines', { id: 'steal', order_id: 'fake-online', menu_item_id: 'mi1', qty: 9 }); // line on a refused order
 	f1.write('delivery_events', { id: 'ev', order_id: 'o2', field_id: 'F2' });            // mark for another phone
 	f1.write('payments', { id: 'ok', customer_id: 'c1', amount: 100 });                     // allowed
 	const offer = makeOffer(f1) as Extract<Msg, { type: 'offer' }>;
@@ -210,4 +210,17 @@ test("payment methods: Main's list reaches every Field phone; a Field phone cann
 	assert.equal(f1.get('pay_methods', 'pm1')?.label, 'Cash');
 	assert.ok(!main.get('pay_methods', 'pmF'), 'Field rows of this table are never offered or applied');
 	assert.equal(r.rejected.length, 0);
+});
+
+test('a Field phone may change a Main pre-order with its own +/− lines, not a walk-in of another phone', () => {
+	const { main, f1, f2 } = setup();
+	sync(main, f1); sync(main, f2);
+	f2.write('orders', { id: 'w2', menu_id: 'm1', source: 'walkin', customer_id: 'c1', number: 'F2-000001' });
+	sync(main, f2);
+	f1.write('order_lines', { id: 'chg', order_id: 'o1', menu_item_id: 'mi1', qty: -1, unit_price: 12000, filled_qty: -1 });
+	f1.write('order_lines', { id: 'bad', order_id: 'w2', menu_item_id: 'mi1', qty: 1, unit_price: 12000, filled_qty: 1 });
+	const r = sync(main, f1);
+	assert.equal(main.get('order_lines', 'chg')?.qty, -1);
+	assert.ok(!main.get('order_lines', 'bad'));
+	assert.deepEqual(r.rejected.map((x) => x.id), ['bad']);
 });

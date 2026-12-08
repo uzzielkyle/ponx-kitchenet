@@ -131,6 +131,7 @@ export const order_lines = sqliteTable('order_lines', {
 	filled_qty: integer('filled_qty'),
 	resolution: text('resolution', { enum: ['replaced', 'reduced', 'removed'] }),
 	replaced_by_line_id: text('replaced_by_line_id'),
+	audited_at: text('audited_at'), // Main-local, never synced (Field +/− change lines on pre-orders)
 }, (t) => [index('order_lines_order').on(t.order_id)]);
 export const payments = sqliteTable('payments', {
 	...sync,
