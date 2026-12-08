@@ -13,7 +13,7 @@ export type PayMethod = typeof pay_methods.$inferSelect;
 /** Mom's payment methods (archived ones too, so old bayad keep their label). Main-owned, synced to Field phones. */
 export const payMethodsQuery = () => db.select().from(pay_methods).where(isNull(pay_methods.deleted_at)).orderBy(asc(pay_methods.sort_order));
 
-const LEGACY: Record<string, string> = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', other: 'Other' };
+const LEGACY: Record<string, string> = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', other: 'Other', credit: 'Credit' };
 export const methodLabel = (code: string, list: PayMethod[]) => list.find((m) => m.code === code)?.label ?? LEGACY[code] ?? code;
 
 /** Main: Cash and GCash to start with (first run, or phones set up before methods were editable). */
@@ -51,6 +51,7 @@ export interface PaymentInput { customerName: string; amount: number; method: Me
 
 export function recordPayment(input: PaymentInput): string {
 	if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error('Amount must be more than zero');
+	if (input.method === 'credit' && !input.orderId) throw new Error('Choose which order the credit pays');
 	return db.transaction((tx) => {
 		if (input.orderId) assertKulangSettled(tx, input.orderId, 'recording a bayad on this order');
 		const s = stampNew(tx);

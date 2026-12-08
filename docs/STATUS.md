@@ -215,6 +215,7 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 - **Post switches** per menu (migration 0008, default on): Show header, Group by category (off = one list, best sellers first), Show category titles. In Preview → Look of this post.
 - **Occasion captions**: a Taglish greeting line per occasion above the caption template (`OCCASION_GREETING`, tested); Everyday has none.
 - **Kulang blocks delivery and order bayad** until settled (`kulangOpen`, tested; repo guard `assertKulangSettled` on Main deliver/bayad and Field deliver/collect). Settled = Replace/Reduce/Remove chosen, or a Field change on the order. Buttons turn off with a note on both phones. Record bayad opened from an order or customer stays in that tab.
+- **Pay with credit**: Record bayad offers "Credit (₱X)" when the customer has credit (not on Add credit). It must name an order (delivered or not) and is capped at the credit left. Stored as a payment with method `credit` that the ledger treats as no new money: it points existing credit at that order (`CREDIT_METHOD`, tested). Benta, Day summary and receipts don't count it as collected (Benta shows "₱X from credit"). Field phones can't pay with credit yet.
 
 ### To do
 9. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.

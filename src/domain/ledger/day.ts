@@ -36,6 +36,7 @@ export function daySummary(input: DayInput): DaySummary {
 	const mine = new Set(input.orders.map((o) => o.id));
 	for (const p of input.payments) {
 		if (p.day !== input.date && !(p.orderId && mine.has(p.orderId))) continue;
+		if (p.method === 'credit') continue; // credit used is not money collected
 		const d = dev(p.device);
 		d.byMethod.set(p.method, (d.byMethod.get(p.method) ?? 0) + p.amount);
 		d.collected += p.amount;

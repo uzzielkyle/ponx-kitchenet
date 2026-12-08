@@ -6,6 +6,9 @@ export const hasKulang = (lines: { qty: number; filled_qty: number | null; resol
 
 /** `delivered`: only delivered orders count toward utang (decided 2026-12-08); before that they are expected, not owed. */
 export interface LOrder { id: string; customerId: string; at: string; number: string; charge: number; cancelled: boolean; delivered: boolean }
+/** Paying with credit (decided 2026-12-08): not new money, it points the customer's existing credit at one order. */
+export const CREDIT_METHOD = 'credit';
+
 export interface LPayment { id: string; customerId: string; orderId: string | null; amount: number; at: string; number: string; method: string }
 export interface LCorrection { id: string; targetTable: string; targetId: string; kind: 'void' | 'adjust' | 'merge' | 'opening'; amount: number | null; intoId: string | null; at: string; reason: string | null }
 export interface LCustomer { id: string; name: string; mergedIntoId: string | null }
@@ -68,7 +71,9 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 
 	for (const cid of ids) {
 		const os = orders.filter((o) => o.customerId === cid).sort(byTime);
-		const ps = payments.filter((p) => p.customerId === cid).sort(byTime);
+		const all = payments.filter((p) => p.customerId === cid).sort(byTime);
+		const ps = all.filter((p) => p.method !== CREDIT_METHOD); // money in
+		const useCredit = all.filter((p) => p.method === CREDIT_METHOD && p.orderId);
 		const as = adjusts.filter((a) => a.customerId === cid).sort(byTime);
 		const paid = new Map(os.map((o) => [o.id, 0]));
 		const allocs: CustomerLedger['allocs'] = [];
@@ -87,6 +92,17 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 				left -= take;
 			}
 			if (left > 0) pool.push({ p, left });
+		}
+		for (const u of useCredit) { // credit pointed at an order pays it first, from the oldest money
+			const o = os.find((x) => x.id === u.orderId);
+			if (!o) continue; // not delivered yet: FIFO pays it once it is
+			let want = u.amount;
+			for (const m of pool) {
+				const take = Math.min(want, m.left, Math.max(0, o.charge - paid.get(o.id)!));
+				give(m.p, o, take);
+				m.left -= take;
+				want -= take;
+			}
 		}
 		for (const o of os) { // FIFO: oldest unpaid order takes the oldest money first
 			for (const m of pool) {

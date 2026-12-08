@@ -15,7 +15,7 @@ import { menusQuery } from '@/db/repos/menus';
 import { fieldDevicesQuery } from '@/db/repos/capacity';
 import { getSetting } from '@/db/repos/settings';
 
-interface Row { key: string; at: string; who: string; amount: number; detail: string; kind: 'bayad' | 'utang'; voided: boolean; open: () => void }
+interface Row { key: string; at: string; who: string; amount: number; detail: string; kind: 'bayad' | 'utang'; voided: boolean; credit?: boolean; open: () => void }
 
 /** Benta: one menu's money in time order — each bayad received and each delivered order left (partly) unpaid. Histories live in More → Customers. */
 export default function Benta() {
@@ -35,7 +35,7 @@ export default function Benta() {
 	const toCredit = (pid: string) => all.reduce((t, l) => t + (l.toCredit.get(pid) ?? 0), 0);
 	const rows: Row[] = [
 		...pays.map(({ payment: p, customer }): Row => ({
-			key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', voided: voided.has(p.id),
+			key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', voided: voided.has(p.id), credit: p.method === 'credit',
 			detail: `${p.number} · ${pm.label(p.method)} · ${phone(p.origin_device_id)}${toCredit(p.id) ? ` · ${peso(toCredit(p.id))} to credit` : ''}`,
 			open: () => router.push({ pathname: '/(main)/bayad/[id]', params: { id: p.id } }),
 		})),
@@ -49,7 +49,7 @@ export default function Benta() {
 		})),
 	].sort((a, b) => a.at.localeCompare(b.at));
 
-	const counted = pays.filter(({ payment: p }) => !voided.has(p.id)).map((x) => x.payment);
+	const counted = pays.filter(({ payment: p }) => !voided.has(p.id) && p.method !== 'credit').map((x) => x.payment); // credit used is not money in
 	const byMethod = new Map<string, number>();
 	for (const p of counted) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
 	const collected = counted.reduce((t, p) => t + p.amount, 0);
@@ -73,7 +73,7 @@ export default function Benta() {
 				<Card key={r.key} onPress={r.open} className="p-3">
 					<View className="flex-row justify-between items-center gap-2">
 						<Txt variant="heading" className={`flex-1 ${r.voided ? 'line-through text-muted' : ''}`} numberOfLines={1}>{r.who}</Txt>
-						<Money className={r.kind === 'utang' ? 'text-danger-ink' : 'text-success-ink'}>{r.kind === 'utang' ? `utang ${peso(r.amount)}` : `+${peso(r.amount)}`}</Money>
+						<Money className={r.kind === 'utang' ? 'text-danger-ink' : r.credit ? 'text-muted' : 'text-success-ink'}>{r.kind === 'utang' ? `utang ${peso(r.amount)}` : r.credit ? `${peso(r.amount)} from credit` : `+${peso(r.amount)}`}</Money>
 					</View>
 					<Txt variant="caption" className="text-muted">{toManilaInput(r.at).slice(11)} · {r.detail}{r.voided ? ' · Voided' : ''}</Txt>
 				</Card>

@@ -132,3 +132,18 @@ test('kulangOpen: short unresolved own line is open until resolved or a Field ch
 	assert.equal(kulangOpen([short, change], 'M', new Set(['f'])), true); // Mom rejected the Field change
 	assert.equal(kulangOpen([{ ...short, filled_qty: 3 }], 'M'), false);
 });
+
+test('credit method: not money in; points existing credit at the chosen order', () => {
+	const pay = (id: string, amount: number, at: string, method = 'cash', orderId: string | null = null): LPayment => ({ id, customerId: 'c', orderId, amount, at, number: id, method });
+	const ord = (id: string, charge: number, at: string): LOrder => ({ id, customerId: 'c', at, number: id, charge, cancelled: false, delivered: true });
+	const L = buildLedgers({
+		customers: [{ id: 'c', name: 'Ana', mergedIntoId: null }], corrections: [],
+		payments: [pay('adv', 300, '2026-12-01T00:00:00Z'), pay('use', 200, '2026-12-05T00:00:00Z', 'credit', 'o2')],
+		orders: [ord('o1', 200, '2026-12-02T00:00:00Z'), ord('o2', 200, '2026-12-03T00:00:00Z')],
+	}).get('c')!;
+	assert.equal(L.payments, 300); // the credit "payment" adds no money
+	assert.equal(L.balance, 100);
+	assert.equal(L.orders.get('o2')!.status, 'paid'); // credit went where Mom pointed it
+	assert.equal(L.orders.get('o1')!.paid, 100);
+	assert.ok(!L.timeline.some((e) => e.ref === 'use'));
+});

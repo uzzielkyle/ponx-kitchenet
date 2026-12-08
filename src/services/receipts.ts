@@ -42,7 +42,10 @@ export function paymentReceipt(paymentId: string, customer: string, ledger: Cust
 	const method = methodLabel(p.method, payMethodsQuery().all());
 	return {
 		kind: 'ack', number: p.number, date: toManilaInput(p.paid_at), customer, ...shell(), lines, total: lines.reduce((s, l) => s + l.amount, 0),
-		previousBalance: after + p.amount, payments: [{ label: `Bayad · ${method}${p.reference ? ` · ${p.reference}` : ''}`, amount: p.amount }], remaining: after,
+		// Credit used is not new money: the balance does not move.
+		...(p.method === 'credit'
+			? { previousBalance: ledger?.balance ?? 0, payments: [{ label: 'Paid from credit', amount: p.amount }], remaining: ledger?.balance ?? 0 }
+			: { previousBalance: after + p.amount, payments: [{ label: `Bayad · ${method}${p.reference ? ` · ${p.reference}` : ''}`, amount: p.amount }], remaining: after }),
 	};
 }
 
