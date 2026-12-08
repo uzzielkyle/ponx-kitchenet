@@ -146,7 +146,7 @@ export function Stepper({ value, onChange, max, label }: { value: number; onChan
 	const btn = (d: -1 | 1) => {
 		const disabled = d < 0 ? value <= 0 : max !== undefined && value >= max;
 		return (
-			<Pressable onPress={() => onChange(value + d)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${d < 0 ? 'Less' : 'More'} ${label}`}
+			<Pressable onPress={() => onChange(value + d)} onLongPress={d < 0 ? () => onChange(0) : undefined} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${d < 0 ? 'Less' : 'More'} ${label}`} accessibilityHint={d < 0 ? 'Hold to set to zero' : undefined}
 				className="w-12 h-12 rounded-input bg-primary-tint items-center justify-center" style={{ opacity: disabled ? 0.4 : 1 }}>
 				<Txt variant="title" className="text-primary" style={{ color: c.primary }}>{d < 0 ? '−' : '+'}</Txt>
 			</Pressable>

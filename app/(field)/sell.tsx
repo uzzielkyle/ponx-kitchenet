@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Lock, ShoppingBag } from 'lucide-react-native';
+import { Lock, ShoppingBag, X } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
@@ -51,7 +51,10 @@ export default function Sell() {
 	};
 
 	return (
-		<Screen title="Sell" footer={<Button label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />}>
+		<Screen title="Sell" footer={<View className="flex-row gap-2">
+			{total ? <Button variant="secondary" icon={X} label="Clear" onPress={() => setCart({})} /> : null}
+			<Button className="flex-1" label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />
+		</View>}>
 			{rows.length === 0 ? <Txt className="text-muted">This menu has no dishes yet. Sync again later.</Txt> : null}
 			{layout !== 'list' ? (
 				<View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
@@ -70,7 +73,7 @@ export default function Sell() {
 								</Pressable>
 								{n ? <>
 									<View pointerEvents="none" className="absolute top-1 right-1 min-w-9 h-9 px-2 rounded-full bg-primary items-center justify-center"><Txt className="text-on-primary font-bold">{n}</Txt></View>
-									<Pressable onPress={() => bump(r.id, -1)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`}
+									<Pressable onPress={() => bump(r.id, -1)} onLongPress={() => bump(r.id, -n)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`} accessibilityHint="Hold to remove all"
 										className="absolute bottom-1 right-1 w-12 h-12 rounded-full bg-surface border border-primary items-center justify-center">
 										<Txt variant="title" className="text-primary">−</Txt>
 									</Pressable>
