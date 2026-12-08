@@ -227,7 +227,7 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 
 ### How to run / build on this machine
 - Web preview: `mise run web` → http://localhost:8099 (Main demo data lives there). The laptop **Field** used for QR tests is http://127.0.0.1:8099 (separate browser storage, paired as "Daddy · F1").
-- APK (7.5 GB RAM laptop — builds get OOM-killed): close the web preview, then
+- APK: see README.md §3 (`mise run release:apk`). Older manual recipe (7.5 GB RAM laptop — builds get OOM-killed): close the web preview, then
   `cd android && ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a GRADLE_OPTS="-Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false" ./gradlew app:assembleRelease -x lint -x test --no-daemon`
   then `adb -s 204e2517 install -r app/build/outputs/apk/release/app-release.apk` (phone: OPPO CPH2641, arm64). If a native C++ step is OOM-killed, run its ninja dir with `-j1` (e.g. `/opt/android-sdk/cmake/3.22.1/bin/ninja -C node_modules/@shopify/react-native-skia/android/.cxx/RelWithDebInfo/<hash>/arm64-v8a -j1`) and rebuild.
 - New typed routes need a short `CI=1 npx expo start` (≈60 s) before `tsc` sees them.

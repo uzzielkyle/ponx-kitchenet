@@ -19,3 +19,20 @@ run = "npx eas-cli build --profile development -p android --local"
 [tasks.web]
 description = "Web preview with working SQLite (adds COOP/COEP headers) on http://localhost:8099"
 run = "node scripts/web-dev.mjs"
+
+[tasks."release:apk"]
+description = "Signed APK for the family phones → dist/KitcheNet-<version>.apk (close the web preview first: low RAM)"
+run = """
+set -e
+[ -d android ] || npx expo prebuild -p android --no-install
+[ -f credentials/keystore.properties ] || { echo "credentials/ is missing: restore it from your backup first (else the APK gets the debug key)"; exit 1; }
+V=$(node -p "require('./app.json').expo.version")
+# android/ was generated once: copy versionCode/versionName from app.json into it on every build
+node scripts/sync-version.mjs
+cd android
+ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a GRADLE_OPTS="-Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false" ./gradlew app:assembleRelease -x lint -x test --no-daemon
+cd ..
+mkdir -p dist
+cp android/app/build/outputs/apk/release/app-release.apk "dist/KitcheNet-$V.apk"
+echo "Done: dist/KitcheNet-$V.apk"
+"""
