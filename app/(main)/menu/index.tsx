@@ -14,7 +14,7 @@ import { backupDue } from '@/db/repos/backupInfo';
 import { shortDate } from '@/domain/money';
 import { addDays, todayManila, weekStart } from '@/domain/dates';
 
-const STATUS = { draft: 'Draft', posted: 'Posted', capacity_set: 'Prepared count set', closed: 'Closed' } as const;
+const STATUS = { draft: 'Not posted', posted: 'Posted', capacity_set: 'Posted · prepared count set', closed: 'Day ended' } as const;
 
 export default function Menus() {
 	const { data: menus } = useLiveQuery(menusQuery());

@@ -87,7 +87,7 @@ export default function Preview() {
 	const shareAll = async () => {
 		if (!images) return;
 		for (let i = 0; i < images.length; i++) await sharePage(i);
-		if (menu.status === 'draft') updateMenu(menu.id, { status: 'posted' });
+		// Not marked posted here: Mom marks it herself after posting (decided 2026-12-08).
 	};
 	const copy = async (text: string) => { await Clipboard.setStringAsync(text); show('Caption copied'); };
 	const ratio = CANVAS.width / canvasHeight(menu.aspect);
@@ -147,7 +147,7 @@ export default function Preview() {
 			))}
 			<SectionTitle right={<Button small variant="tertiary" icon={Copy} label="Copy caption" onPress={() => copy(captions.full)} />}>Caption</SectionTitle>
 			<Card><Txt selectable>{captions.full}</Txt></Card>
-			{menu.status === 'draft' ? <Button variant="tertiary" label="Mark as posted" onPress={() => updateMenu(menu.id, { status: 'posted' })} /> : null}
+			{menu.status === 'draft' ? <Button variant="secondary" label="Mark as posted" onPress={() => updateMenu(menu.id, { status: 'posted' })} /> : null}
 		</Screen>
 	);
 }
