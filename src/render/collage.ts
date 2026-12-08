@@ -109,13 +109,17 @@ function drawHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
 	c.drawRect({ x: hd.x, y: hd.y + hd.h + 4, width: hd.w, height: 2 }, paint(T.rule));
 }
 
-/** Price pill badge, top-right corner at (right, top). */
-function priceBadge({ c, T, tf }: Ctx, text: string, right: number, top: number, size: number) {
+const badgeW = ({ tf }: Ctx, text: string, size: number) => width(font(tf[700], size), text) + size * 1.2;
+
+/** Price pill badge, right edge at `right`, centred on the name line whose baseline is `baseline` (decided 2026-12-08: in line with the name). */
+function priceBadge(x: Ctx, text: string, right: number, baseline: number, nameSize: number, size: number) {
+	const { c, T, tf } = x;
 	const pf = font(tf[700], size);
-	const w = width(pf, text) + size * 1.2;
+	const w = badgeW(x, text, size);
 	const h = size * 1.75;
-	c.drawRRect(rrect(right - w, top, w, h, h / 2), paint(T.accent));
-	c.drawText(text, right - w + size * 0.6, top + h / 2 + size * 0.36, paint(T.onAccent), pf);
+	const cy = baseline - nameSize * 0.36; // middle of the name's capitals
+	c.drawRRect(rrect(right - w, cy - h / 2, w, h, h / 2), paint(T.accent));
+	c.drawText(text, right - w + size * 0.6, cy + size * 0.36, paint(T.onAccent), pf);
 }
 
 /** Best seller: a small star drawn just before the name (no badge); returns the indent it takes. */
@@ -155,10 +159,13 @@ function drawOverlay(x: Ctx, t: Tile, img: SkImage | null, big: boolean) {
 	const ink = img ? '#FFFFFF' : T.ink;
 	const indent = t.item.isBestSeller ? nameSize : 0;
 	const lh = nameSize * 1.1;
-	const n = drawLinesBottom(c, t.item.name, p.x + pad + indent, p.y + p.h - pad, p.w - 2 * pad - indent, 2, font(tf.serif, nameSize), ink, lh);
-	star(x, t.item.isBestSeller, p.x + pad, p.y + p.h - pad - (n - 1) * lh, nameSize, img ? '#FCD34D' : T.accent);
 	const bs = Math.max(18, Math.min(28, p.w * 0.055));
-	if (info.showPrice) priceBadge(x, peso(t.item.price), p.x + p.w - pad, p.y + pad, bs);
+	const price = peso(t.item.price);
+	const bw = info.showPrice ? badgeW(x, price, bs) + pad / 2 : 0;
+	const base = p.y + p.h - pad;
+	const n = drawLinesBottom(c, t.item.name, p.x + pad + indent, base, p.w - 2 * pad - indent - bw, 2, font(tf.serif, nameSize), ink, lh);
+	star(x, t.item.isBestSeller, p.x + pad, base - (n - 1) * lh, nameSize, img ? '#FCD34D' : T.accent);
+	if (info.showPrice) priceBadge(x, price, p.x + p.w - pad, base, nameSize, bs);
 }
 
 /** Photo tile with the name below; round price badge on the photo's corner. Without a photo: a tint card with the name. */
@@ -177,16 +184,20 @@ function drawTile(x: Ctx, t: Tile, img: SkImage | null) {
 		const lines = Math.min(3, Math.max(1, Math.round(width(sf, t.item.name) / maxW + 0.5)));
 		const base = photo.y + photo.h * 0.55 - ((lines - 1) * lh) / 2;
 		const ind = star(x, t.item.isBestSeller, photo.x + inset * 1.5, base, sf.getSize());
-		drawLines(c, t.item.name, photo.x + inset * 1.5 + ind, base, maxW - ind, 3, sf, T.ink, lh);
+		const bw = info.showPrice ? badgeW(x, peso(t.item.price), bs) + inset / 2 : 0;
+		drawLines(c, t.item.name, photo.x + inset * 1.5 + ind, base, maxW - ind - bw, 3, sf, T.ink, lh);
+		if (info.showPrice) priceBadge(x, peso(t.item.price), photo.x + photo.w - inset, base, sf.getSize(), bs);
+		return; // the card already shows the name
 	}
-	if (info.showPrice) priceBadge(x, peso(t.item.price), photo.x + photo.w - inset, photo.y + inset, bs);
-	if (!img) return; // the card already shows the name
 	const size = Math.max(16, Math.min(24, photo.w * 0.085));
 	const nf = font(tf[600], size);
 	const labelTop = photo.y + photo.h + 8;
 	const lines = Math.max(1, Math.min(2, Math.floor((rect.y + rect.h - labelTop) / (size * 1.2))));
 	const ind = star(x, t.item.isBestSeller, rect.x, labelTop + size, size);
-	drawLines(c, t.item.name, rect.x + ind, labelTop + size, rect.w - ind, lines, nf, T.ink, size * 1.2);
+	const lbs = Math.min(bs, size * 0.75); // no taller than the name line, so it clears the photo
+	const bw = info.showPrice ? badgeW(x, peso(t.item.price), lbs) + 6 : 0;
+	drawLines(c, t.item.name, rect.x + ind, labelTop + size, rect.w - ind - bw, lines, nf, T.ink, size * 1.2);
+	if (info.showPrice) priceBadge(x, peso(t.item.price), rect.x + rect.w, labelTop + size, size, lbs);
 }
 
 /** Menu-board line: [thumbnail] Name ······ ₱price (prices as plain text here, like a printed menu). */
