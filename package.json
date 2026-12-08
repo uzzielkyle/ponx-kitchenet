@@ -8,7 +8,8 @@
     "android": "expo run:android",
     "test:domain": "node --experimental-strip-types --test \"src/domain/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "postinstall": "node -e \"const f=require('fs'),t='node_modules/expo-nearby-connections/android/fix-prefab.gradle';if(!f.existsSync(t))f.copyFileSync('node_modules/react-native-nitro-modules/android/fix-prefab.gradle',t)\""
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
