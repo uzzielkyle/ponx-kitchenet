@@ -1,15 +1,43 @@
-import { desc, eq, isNull } from 'drizzle-orm';
+import { asc, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '../client';
-import { corrections, customers, payments } from '../schema';
+import { corrections, customers, pay_methods, payments } from '../schema';
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
 
 export type Payment = typeof payments.$inferSelect;
-export type Method = Payment['method'];
-export const METHODS: { value: Method; label: string }[] = [
-	{ value: 'cash', label: 'Cash' }, { value: 'gcash', label: 'GCash' }, { value: 'maya', label: 'Maya' }, { value: 'other', label: 'Other' },
-];
+export type Method = string; // pay_methods.code
+export type PayMethod = typeof pay_methods.$inferSelect;
+
+/** Mom's payment methods (archived ones too, so old bayad keep their label). Main-owned, synced to Field phones. */
+export const payMethodsQuery = () => db.select().from(pay_methods).where(isNull(pay_methods.deleted_at)).orderBy(asc(pay_methods.sort_order));
+
+const LEGACY: Record<string, string> = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', other: 'Other' };
+export const methodLabel = (code: string, list: PayMethod[]) => list.find((m) => m.code === code)?.label ?? LEGACY[code] ?? code;
+
+/** Main: Cash and GCash to start with (first run, or phones set up before methods were editable). */
+export function ensurePayMethods(): void {
+	if (db.select().from(pay_methods).get()) return;
+	db.transaction((tx) => [['cash', 'Cash'], ['gcash', 'GCash']].forEach(([code, label], i) =>
+		tx.insert(pay_methods).values({ ...stampNew(tx), code: code!, label: label!, sort_order: i }).run()));
+}
+
+export function addPayMethod(label: string): void {
+	const l = label.trim().replace(/\s+/g, ' ');
+	if (!l) throw new Error('Enter a name, e.g. Maya or BDO');
+	const all = payMethodsQuery().all();
+	const same = all.find((m) => m.label.toLowerCase() === l.toLowerCase());
+	db.transaction((tx) => {
+		if (same) { tx.update(pay_methods).set({ archived: false, ...stampUpdate(tx) }).where(eq(pay_methods.id, same.id)).run(); return; }
+		const s = stampNew(tx);
+		tx.insert(pay_methods).values({ ...s, code: s.id, label: l, sort_order: all.length }).run();
+	});
+}
+
+/** Hidden from pickers; old bayad keep the label. */
+export function archivePayMethod(id: string): void {
+	db.transaction((tx) => tx.update(pay_methods).set({ archived: true, ...stampUpdate(tx) }).where(eq(pay_methods.id, id)).run());
+}
 
 export const paymentsQuery = () =>
 	db.select({ payment: payments, customer: customers.name }).from(payments)

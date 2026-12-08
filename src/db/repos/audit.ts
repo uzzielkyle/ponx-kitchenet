@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../client';
 import { allocations, corrections, customers, delivery_events, devices, dishes, menu_items, order_lines, orders, payments, shift_closes } from '../schema';
-import { mergeCustomers, METHODS, type Method } from './payments';
+import { mergeCustomers, methodLabel, payMethodsQuery } from './payments';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { getSetting } from './settings';
+import { findOrCreateCustomer } from './customers';
 import { peso } from '../../domain/money.ts';
 
 export type AuditTable = 'orders' | 'payments' | 'delivery_events';
@@ -13,7 +14,7 @@ export interface AuditItem { table: AuditTable; id: string; label: string; dupe:
 export interface ShiftSummary {
 	items: { menuItemId: string; name: string; allocated: number; sold: number; unsold: number }[];
 	salesValue: number;
-	byMethod: Record<Method, number>;
+	byMethod: Record<string, number>;
 	collected: number;
 	pending: AuditItem[];
 }
@@ -50,9 +51,10 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 	const total = (orderId: string) => lines.filter((l) => l.order_id === orderId).reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0);
 	const soldBy = new Map<string, number>();
 	for (const l of lines) soldBy.set(l.menu_item_id, (soldBy.get(l.menu_item_id) ?? 0) + (l.filled_qty ?? l.qty));
-	const byMethod = Object.fromEntries(METHODS.map((m) => [m.value, 0])) as Record<Method, number>;
-	for (const p of pays) byMethod[p.method] += p.amount;
-	const method = (m: Method) => METHODS.find((x) => x.value === m)?.label ?? m;
+	const byMethod: Record<string, number> = {};
+	for (const p of pays) byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
+	const methods = payMethodsQuery().all();
+	const method = (m: string) => methodLabel(m, methods);
 	return {
 		items: items.map((i) => ({ menuItemId: i.id, name: i.name, allocated: i.qty ?? 0, sold: soldBy.get(i.id) ?? 0, unsold: Math.max(0, (i.qty ?? 0) - (soldBy.get(i.id) ?? 0)) })),
 		salesValue: lines.reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0),
@@ -92,6 +94,11 @@ export function adoptCustomer(fieldCustomerId: string): void {
 
 export const mergeInto = mergeCustomers;
 
+/** A rejected Field name: its sales and bayad stay, under Walk-in. */
+export function nameToWalkin(fieldCustomerId: string): void {
+	mergeCustomers(fieldCustomerId, db.transaction((tx) => findOrCreateCustomer(tx, 'Walk-in')));
+}
+
 const tables = { orders, payments, delivery_events } as const;
 const setAudited = (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], table: AuditTable, ids: string[], at: string | null) => {
 	if (!ids.length) return;
@@ -101,9 +108,9 @@ const setAudited = (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], tab
 
 /**
  * Accept: rows in `keep` count (audited_at, Main-local); every other pending row is rejected with a void correction (synced).
- * Names in `adopt` become Main customers. One shift close records it all so it can be undone.
+ * Names in `adopt` become Main customers; names in `walkin` are rejected and go under Walk-in. One shift close records the rows so they can be undone.
  */
-export function acceptShift(fieldId: string, menuId: string, keep: Set<string>, adopt: string[]): void {
+export function acceptShift(fieldId: string, menuId: string, keep: Set<string>, adopt: string[], walkin: string[]): void {
 	const s = shiftSummary(fieldId, menuId);
 	const at = nowIso();
 	db.transaction((tx) => {
@@ -119,6 +126,7 @@ export function acceptShift(fieldId: string, menuId: string, keep: Set<string>, 
 		tx.insert(shift_closes).values({ ...stampNew(tx), field_id: fieldId, menu_id: menuId, summary_json: JSON.stringify({ ...totals, ...rec }), accepted_at: at }).run();
 	});
 	for (const id of adopt) adoptCustomer(id);
+	for (const id of walkin) nameToWalkin(id);
 }
 
 const recordOf = (json: string): CloseRecord => {

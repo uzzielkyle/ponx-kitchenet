@@ -93,6 +93,14 @@ export const corrections = sqliteTable('corrections', {
 	effective_at: text('effective_at'), // for 'opening': the date the old balance was as of
 	reason: text('reason'),
 });
+/** Payment methods Mom offers (Settings); every phone gets the list. payments.method holds `code`. */
+export const pay_methods = sqliteTable('pay_methods', {
+	...sync,
+	code: text('code').notNull(), // 'cash', 'gcash', or a new row's id
+	label: text('label').notNull(),
+	sort_order: integer('sort_order').notNull(),
+	archived: bool('archived'),
+});
 export const shift_closes = sqliteTable('shift_closes', {
 	...sync,
 	field_id: text('field_id').notNull(),
@@ -130,7 +138,7 @@ export const payments = sqliteTable('payments', {
 	customer_id: text('customer_id').notNull(),
 	order_id: text('order_id'),
 	amount: integer('amount').notNull(),
-	method: text('method', { enum: ['cash', 'gcash', 'maya', 'other'] }).notNull(),
+	method: text('method').notNull(), // pay_methods.code (older rows: 'maya', 'other')
 	reference: text('reference'),
 	paid_at: text('paid_at').notNull(),
 	audited_at: text('audited_at'), // Main-local, never synced
@@ -146,7 +154,7 @@ export const delivery_events = sqliteTable('delivery_events', {
 
 /** Every table that travels in a sync batch, keyed by its wire name. */
 export const syncTables = {
-	categories, dishes, menus, menu_items, allocations, customers, corrections, shift_closes,
+	categories, dishes, menus, menu_items, allocations, customers, corrections, shift_closes, pay_methods,
 	orders, order_lines, payments, delivery_events,
 } as const;
 export type SyncTableName = keyof typeof syncTables;

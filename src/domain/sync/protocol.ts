@@ -9,7 +9,7 @@
  */
 
 export type Table =
-	| 'categories' | 'dishes' | 'menus' | 'menu_items' | 'allocations' | 'customers' | 'corrections' | 'shift_closes'
+	| 'categories' | 'dishes' | 'menus' | 'menu_items' | 'allocations' | 'customers' | 'corrections' | 'shift_closes' | 'pay_methods'
 	| 'orders' | 'order_lines' | 'payments' | 'delivery_events';
 export type Row = Record<string, unknown> & { id: string; origin_device_id: string; seq: number };
 export interface WireRow { t: Table; r: Row }
@@ -48,10 +48,10 @@ export interface SyncStore {
 export const LOCAL_COLUMNS = ['audited_at'] as const;
 
 /** Apply parents before children so ownership checks can see them. */
-const APPLY_ORDER: Table[] = ['categories', 'dishes', 'menus', 'menu_items', 'allocations', 'customers', 'orders', 'order_lines', 'payments', 'delivery_events', 'corrections', 'shift_closes'];
+const APPLY_ORDER: Table[] = ['pay_methods', 'categories', 'dishes', 'menus', 'menu_items', 'allocations', 'customers', 'orders', 'order_lines', 'payments', 'delivery_events', 'corrections', 'shift_closes'];
 
 const FIELD_SENDS = new Set<Table>(['customers', 'orders', 'order_lines', 'payments', 'delivery_events']);
-const MAIN_SENDS = new Set<Table>(['categories', 'dishes', 'menus', 'menu_items', 'allocations', 'customers', 'orders', 'order_lines']);
+const MAIN_SENDS = new Set<Table>(['pay_methods', 'categories', 'dishes', 'menus', 'menu_items', 'allocations', 'customers', 'orders', 'order_lines']);
 
 export interface Rejected { t: Table; id: string; reason: string }
 
@@ -204,7 +204,7 @@ export function sliceForField(changed: WireRow[], fieldId: string, minDate: stri
 	for (const w of changed) {
 		const r = w.r;
 		switch (w.t) {
-			case 'categories': case 'customers': add(w); break;
+			case 'categories': case 'customers': case 'pay_methods': add(w); break;
 			case 'dishes': add({ t: w.t, r: { ...r, photo_path: null } }); break;
 			case 'menus': if (String(r.delivery_date) >= minDate) add(w); break;
 			case 'menu_items': if (menuOk(r.menu_id)) add(w); break;

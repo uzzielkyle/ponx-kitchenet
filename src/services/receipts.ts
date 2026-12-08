@@ -6,7 +6,7 @@ import { photoUri } from '../platform/photos';
 import { allSettings } from '../db/repos/settings';
 import { balanceBefore, lineCharge, type CustomerLedger } from '../domain/ledger/index.ts';
 import { toManilaInput } from '../domain/dates.ts';
-import { METHODS } from '../db/repos/payments';
+import { methodLabel, payMethodsQuery } from '../db/repos/payments';
 import { loadSkia } from '../platform/skia';
 import { shareBytes } from '../platform/share';
 import type { ReceiptData } from '../render/receipt';
@@ -39,7 +39,7 @@ export function paymentReceipt(paymentId: string, customer: string, ledger: Cust
 	const i = ledger?.timeline.findIndex((e) => e.kind === 'payment' && e.ref === p.number) ?? -1;
 	const after = i >= 0 ? ledger!.timeline[i]!.running : -p.amount;
 	const lines = p.order_id ? slipLines(p.order_id) : [];
-	const method = METHODS.find((m) => m.value === p.method)?.label ?? p.method;
+	const method = methodLabel(p.method, payMethodsQuery().all());
 	return {
 		kind: 'ack', number: p.number, date: toManilaInput(p.paid_at), customer, ...shell(), lines, total: lines.reduce((s, l) => s + l.amount, 0),
 		previousBalance: after + p.amount, payments: [{ label: `Bayad · ${method}${p.reference ? ` · ${p.reference}` : ''}`, amount: p.amount }], remaining: after,

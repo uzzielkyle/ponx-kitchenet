@@ -8,25 +8,25 @@ import { getSetting, setSetting } from '../db/repos/settings';
 import type { Method } from '../db/repos/payments';
 import { photoUri, saveLogo } from '../platform/photos';
 import { notify } from '../platform/dialog';
+import { usePayMethods } from './usePayMethods';
 
-/** Methods that can have a QR (cash has none). "Other" holds a bank QR. Each phone keeps its own. */
-const QR_METHODS = [{ value: 'gcash', label: 'GCash' }, { value: 'maya', label: 'Maya' }, { value: 'other', label: 'Other / bank' }] as const;
-type QrMethod = (typeof QR_METHODS)[number]['value'];
-const key = (m: QrMethod) => `qr_${m}` as const;
+/** Every method but cash can have a QR. The method list is Mom's; each phone uploads its own images. */
+const key = (m: Method) => `qr_${m}` as const;
 const qrUri = (m: Method) => (m === 'cash' ? null : photoUri(getSetting(key(m)) || null));
 
 /** Upload / change / remove this phone's payment QR images (Main Settings, Field Sync). */
 export function PayQrSettings() {
 	const [, bump] = useState(0);
-	const pick = async (m: QrMethod) => {
+	const { options } = usePayMethods();
+	const pick = async (m: Method) => {
 		const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
 		if (r.canceled || !r.assets[0]) return;
 		try { setSetting(key(m), await saveLogo(r.assets[0].uri)); bump((n) => n + 1); } catch (e) { notify('Could not use that image', String(e)); }
 	};
 	return (
 		<View className="gap-3">
-			<Txt variant="caption" className="text-muted">Screenshots of your GCash, Maya or bank QR. Tapping that method when taking bayad shows it big so the customer can scan.</Txt>
-			{QR_METHODS.map((m) => {
+			<Txt variant="caption" className="text-muted">Screenshots of your GCash, Maya or bank QR (methods are set in Main Settings). Tapping that method when taking bayad shows it big so the customer can scan.</Txt>
+			{options.filter((m) => m.value !== 'cash').map((m) => {
 				const uri = qrUri(m.value);
 				return (
 					<View key={m.value} className="flex-row items-center gap-2">

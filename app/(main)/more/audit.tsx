@@ -12,7 +12,7 @@ import { fieldDevicesQuery } from '@/db/repos/capacity';
 import { menusQuery } from '@/db/repos/menus';
 import { customersQuery } from '@/db/repos/customers';
 import { acceptShift, adoptCustomer, mergeInto, newNamesFrom, rejectedOf, restoreRejected, shiftClosesQuery, shiftSummary, undoAccept } from '@/db/repos/audit';
-import { METHODS } from '@/db/repos/payments';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { usePickedMenu } from '@/state/menuPick';
 import { likelyDuplicates } from '@/domain/names';
 import { peso } from '@/domain/money';
@@ -29,6 +29,7 @@ export default function Audit() {
 	const [tick, setTick] = useState(0);
 	const [off, setOff] = useState<Set<string>>(new Set()); // unchecked = rejected (items) / not adopted yet (names)
 	const show = useSnack((s) => s.show);
+	const pm = usePayMethods();
 	const fid = fieldId || fields[0]?.id || '';
 	// Recomputed when inputs change or after an action (tick); repos read synchronously.
 	const s = useMemo(() => (fid && menu ? shiftSummary(fid, menu.id) : null), [fid, menu, tick, closes, people]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -39,18 +40,18 @@ export default function Audit() {
 	if (!fields.length) return <Screen title="Audit"><EmptyState icon={ClipboardCheck} text="No Field phones yet. Pair one in More → Field phones." /></Screen>;
 	const act = (fn: () => void, msg: string) => { try { fn(); setTick((t) => t + 1); show(msg); } catch (e) { notify((e as Error).message); } };
 	const flip = (id: string) => setOff((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-	// Names default to "add as new" unless they look like an existing customer; a tap flips the default.
-	const nameOn = (n: (typeof names)[number]) => !likelyDuplicates(n, mainPeople).length !== off.has(n.id);
+	// On = add as a new customer; off = rejected, its sales and bayad go under Walk-in. "Same as …" merges right away.
+	const nameOn = (n: (typeof names)[number]) => !off.has(n.id);
 	const accept = async () => {
 		if (!menu || !s) return;
 		const rejected = s.pending.filter((i) => off.has(i.id)).length;
 		if (rejected && !(await confirm(`Reject ${rejected}?`, 'Unchecked items will not count. You can restore them below.', 'Accept the rest'))) return;
-		act(() => acceptShift(fid, menu.id, new Set(s.pending.filter((i) => !off.has(i.id)).map((i) => i.id)), names.filter(nameOn).map((n) => n.id)), 'Shift accepted');
+		act(() => acceptShift(fid, menu.id, new Set(s.pending.filter((i) => !off.has(i.id)).map((i) => i.id)), names.filter(nameOn).map((n) => n.id), names.filter((n) => !nameOn(n)).map((n) => n.id)), 'Shift accepted');
 		setOff(new Set());
 	};
 
 	return (
-		<Screen title="Audit" footer={s && menu ? <Button label="Accept shift" onPress={accept} disabled={!s.pending.length && !names.some(nameOn)} /> : undefined}>
+		<Screen title="Audit" footer={s && menu ? <Button label="Accept shift" onPress={accept} disabled={!s.pending.length && !names.length} /> : undefined}>
 			<Choices value={fid} onChange={setFieldId} options={fields.map((f) => ({ value: f.id, label: f.label }))} />
 			<MenuPicker menus={menus} current={menu} />
 			<Txt variant="caption" className="text-muted">Only what this Field phone has synced shows here. Sync first.</Txt>
@@ -66,7 +67,7 @@ export default function Audit() {
 					<Card className="flex-row justify-between"><Txt>Walk-in sales</Txt><Money>{peso(s.salesValue)}</Money></Card>
 					<SectionTitle>Collected (not yet accepted)</SectionTitle>
 					<Card className="gap-2">
-						{METHODS.map((m) => <View key={m.value} className="flex-row justify-between"><Txt>{m.label}</Txt><Money>{peso(s.byMethod[m.value])}</Money></View>)}
+						{Object.entries(s.byMethod).map(([m, v]) => <View key={m} className="flex-row justify-between"><Txt>{pm.label(m)}</Txt><Money>{peso(v)}</Money></View>)}
 						<View className="flex-row justify-between border-t border-border pt-2"><Txt variant="heading">Total</Txt><Money>{peso(s.collected)}</Money></View>
 					</Card>
 					<SectionTitle>To accept</SectionTitle>
@@ -83,7 +84,7 @@ export default function Audit() {
 				const dupes = likelyDuplicates(n, mainPeople);
 				return (
 					<Card key={n.id} className="gap-2">
-						<Toggle label={n.name} value={nameOn(n)} onChange={() => flip(n.id)} hint={nameOn(n) ? 'Will be added as a new customer on accept' : 'Stays here for later'} />
+						<Toggle label={n.name} value={nameOn(n)} onChange={() => flip(n.id)} hint={nameOn(n) ? 'Will be added as a new customer on accept' : 'Rejected: goes under Walk-in on accept'} />
 						{dupes.map((d) => <Button key={d.id} small variant="secondary" label={`Same as ${d.name}`} onPress={() => act(() => mergeInto(n.id, d.id), `Merged into ${d.name}`)} />)}
 						<Button small variant="tertiary" label="New customer" onPress={() => act(() => adoptCustomer(n.id), `Added ${n.name}`)} />
 					</Card>

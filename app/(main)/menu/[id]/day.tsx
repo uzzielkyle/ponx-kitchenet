@@ -12,7 +12,7 @@ import { closeMenu, menuItemsQuery, menusQuery, reopenMenu } from '@/db/repos/me
 import { groupOrders, orderRowsQuery } from '@/db/repos/orders';
 import { deliveryEventsQuery } from '@/db/repos/field';
 import { fieldDevicesQuery } from '@/db/repos/capacity';
-import { METHODS } from '@/db/repos/payments';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { getSetting } from '@/db/repos/settings';
 import { daySummary, type DayOrder } from '@/domain/ledger/day';
 import { peso, shortDate } from '@/domain/money';
@@ -41,6 +41,7 @@ export default function DaySummary() {
 	const { payments, corrections, ledgers } = useLedger();
 	const [pin, setPin] = useState('');
 	const show = useSnack((s) => s.show);
+	const pm = usePayMethods();
 	const menu = menus.find((m) => m.id === id);
 	const me = getSetting('device_id') ?? '';
 
@@ -94,7 +95,7 @@ export default function DaySummary() {
 					<Txt variant="heading">{label(d)}</Txt>
 					{v.preorders ? <Row label="Pre-orders delivered" value={v.preorders} /> : null}
 					{v.walkins ? <Row label="Walk-in sales" value={v.walkins} /> : null}
-					{METHODS.filter((m) => v.byMethod.get(m.value)).map((m) => <Row key={m.value} label={`Collected · ${m.label}`} value={v.byMethod.get(m.value)!} />)}
+					{[...v.byMethod].map(([m, amt]) => <Row key={m} label={`Collected · ${pm.label(m)}`} value={amt} />)}
 					<View className="flex-row justify-between border-t border-border pt-1"><Txt variant="heading">Collected</Txt><Money>{peso(v.collected)}</Money></View>
 				</Card>
 			))}

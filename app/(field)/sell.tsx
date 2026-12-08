@@ -9,8 +9,9 @@ import { Card, Choices, EmptyState, Field, Segmented, Stepper } from '@/ui/bits'
 import { NameField } from '@/ui/NameField';
 import { useField } from '@/ui/useField';
 import { usePayQr } from '@/ui/PayQr';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { useSnack } from '@/ui/snackbar';
-import { METHODS, type Method } from '@/db/repos/payments';
+import { type Method } from '@/db/repos/payments';
 import { recordSale, type PayMode } from '@/db/repos/field';
 import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
@@ -24,6 +25,7 @@ export default function Sell() {
 	const [mode, setMode] = useState<PayMode>('paid');
 	const [method, setMethod] = useState<Method>('cash');
 	const qr = usePayQr(setMethod);
+	const pm = usePayMethods();
 	const [paid, setPaid] = useState('');
 	const [ref, setRef] = useState('');
 	const total = rows.reduce((t, r) => t + (cart[r.id] ?? 0) * r.price, 0);
@@ -65,7 +67,7 @@ export default function Sell() {
 					{mode === 'partial' ? <Field label="Amount paid" value={paid} onChangeText={setPaid} keyboardType="decimal-pad" placeholder="0.00" /> : null}
 					{mode !== 'utang' ? (
 						<>
-							<Choices value={method} onChange={qr.pick} options={METHODS} />
+							<Choices value={method} onChange={qr.pick} options={pm.options} />
 							{qr.sheet}
 							{method !== 'cash' ? <Field label="Reference no. (optional)" value={ref} onChangeText={setRef} /> : null}
 						</>

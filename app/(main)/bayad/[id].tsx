@@ -6,7 +6,8 @@ import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Field } from '@/ui/bits';
 import { useLedger } from '@/ui/useLedger';
-import { METHODS, undoCorrection, voidPayment } from '@/db/repos/payments';
+import { undoCorrection, voidPayment } from '@/db/repos/payments';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { paymentReceipt, shareReceipt } from '@/services/receipts';
 import { peso } from '@/domain/money';
 import { toManilaInput } from '@/domain/dates';
@@ -16,6 +17,7 @@ import { confirm, notify } from '@/platform/dialog';
 export default function PaymentDetail() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const { payments, ledgers, corrections, input } = useLedger();
+	const pm = usePayMethods();
 	const [reason, setReason] = useState('');
 	const row = payments.find((p) => p.payment.id === id);
 	if (!row) return <Screen title="Bayad"><Txt className="text-muted">Payment not found.</Txt></Screen>;
@@ -34,7 +36,7 @@ export default function PaymentDetail() {
 			<Card className="gap-1">
 				<Txt variant="title">{peso(p.amount)}</Txt>
 				<Txt>{row.customer}</Txt>
-				<Txt className="text-muted">{METHODS.find((m) => m.value === p.method)?.label}{p.reference ? ` · ${p.reference}` : ''} · {toManilaInput(p.paid_at)}</Txt>
+				<Txt className="text-muted">{pm.label(p.method)}{p.reference ? ` · ${p.reference}` : ''} · {toManilaInput(p.paid_at)}</Txt>
 				{ledger ? <Txt className={ledger.balance > 0 ? 'text-danger-ink' : 'text-success-ink'}>{ledger.balance > 0 ? `Still owes ${peso(ledger.balance)}` : ledger.balance < 0 ? `Credit ${peso(-ledger.balance)}` : 'Fully paid'}</Txt> : null}
 			</Card>
 			<Button variant="secondary" label="Open customer" onPress={() => router.push({ pathname: '/(main)/utang/[id]', params: { id: canon(p.customer_id) } })} />

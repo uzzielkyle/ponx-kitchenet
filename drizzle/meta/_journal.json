@@ -43,6 +43,13 @@
       "when": 1796707840510,
       "tag": "0005_silent_lifeguard",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796708514933,
+      "tag": "0006_giant_morgan_stark",
+      "breakpoints": true
     }
   ]
 }

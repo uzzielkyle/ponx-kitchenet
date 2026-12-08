@@ -8,7 +8,7 @@ export type SettingKey =
 	| 'caption_header' | 'caption_item' | 'caption_footer' | 'default_aspect' | 'last_backup_at'
 	| 'next_seq' | 'next_order_no' | 'next_payment_no' | 'field_counter'
 	| 'lan_token' | 'lan_last' | 'balance_snapshot' | 'last_sync_at' | 'last_sync_via'
-	| 'qr_gcash' | 'qr_maya' | 'qr_other' // this phone's payment QR images (photos/…)
+	| `qr_${string}` // this phone's QR image per payment method code (photos/…)
 	| 'shift_ended_menu'; // Field: id of the menu whose shift was ended (locks sell/deliver/collect)
 
 export function getSetting(key: SettingKey, tx: DB | Tx = db): string | null {

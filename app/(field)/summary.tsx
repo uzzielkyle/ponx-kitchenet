@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button';
 import { confirm } from '@/platform/dialog';
 import { MenuPicker } from '@/ui/MenuPicker';
 import { endShift, useField } from '@/ui/useField';
-import { METHODS } from '@/db/repos/payments';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { peso } from '@/domain/money';
 import { todayManila, toManilaInput } from '@/domain/dates';
 
@@ -16,7 +16,9 @@ export default function Summary() {
 	const end = async () => { if (todayMenu && (await confirm('End shift?', 'Sell, Deliver and Collect lock until the next menu arrives. Sync stays open.', 'End shift'))) endShift(todayMenu.id); };
 	const today = todayManila();
 	const todays = pays.filter((p) => toManilaInput(p.payment.paid_at).slice(0, 10) === today);
-	const byMethod = METHODS.map((m) => ({ ...m, total: todays.filter((p) => p.payment.method === m.value).reduce((t, p) => t + p.payment.amount, 0) }));
+	const pm = usePayMethods();
+	const codes = [...new Set([...pm.options.map((m) => m.value), ...todays.map((p) => p.payment.method)])];
+	const byMethod = codes.map((value) => ({ value, label: pm.label(value), total: todays.filter((p) => p.payment.method === value).reduce((t, p) => t + p.payment.amount, 0) }));
 	const collected = byMethod.reduce((t, m) => t + m.total, 0);
 	const salesValue = sold.filter((s) => s.order.menu_id === menu?.id).reduce((t, s) => t + (s.line.filled_qty ?? s.line.qty) * s.line.unit_price, 0);
 	return (

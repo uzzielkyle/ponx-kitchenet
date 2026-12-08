@@ -191,8 +191,10 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 5. **Payment QR**: GCash, Maya, Other/bank QR images per phone (Main Settings → Payment QR codes; Field Sync tab). Picking that method in Record bayad, Collect or Sell shows the QR full-screen (tap to close). Stored like the logo (`qr_gcash`/`qr_maya`/`qr_other`).
 6. **Day summary + End day**: button on each menu → `menu/[id]/day`. Per phone (Main, each Field): pre-orders delivered, walk-ins, collected by method; cooked vs sold; delivered / not delivered / cancelled with names; utang added (unpaid from that day's delivered orders). **End day** warns about undelivered orders, sets `closed`; closed menus refuse new orders, order edits, item/price/highlight changes (repo guard `assertOpen`); bayad and Field syncs still land. Reopen with PIN. Logic in `src/domain/ledger/day.ts` (tested).
 
+7. **Owner changes (same day)**: an unchecked new name in Audit is **rejected → its sales/bayad go under Walk-in** (or tap "Same as …" to merge). **Payment methods are Mom's list** (Main Settings → Payment methods; starts as Cash + GCash; add/remove; removed ones keep their label on old bayad). New Main-owned synced table `pay_methods` (migration 0006) — Field phones get it on sync; `payments.method` holds its `code`. QR upload follows the list (every method but Cash).
+
 ### To do
-7. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
+8. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
 
 ### How to run / build on this machine
 - Web preview: `mise run web` → http://localhost:8099 (Main demo data lives there). The laptop **Field** used for QR tests is http://127.0.0.1:8099 (separate browser storage, paired as "Daddy · F1").

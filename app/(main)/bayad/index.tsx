@@ -6,7 +6,7 @@ import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Card, EmptyState } from '@/ui/bits';
 import { useLedger } from '@/ui/useLedger';
-import { METHODS } from '@/db/repos/payments';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { peso } from '@/domain/money';
 import { toManilaInput } from '@/domain/dates';
 import { MenuPicker } from '@/ui/MenuPicker';
@@ -17,6 +17,7 @@ export default function Bayad() {
 	const { payments, corrections, menuOf } = useLedger();
 	const { data: menus } = useLiveQuery(menusQuery());
 	const menu = usePickedMenu(menus);
+	const pm = usePayMethods();
 	// A menu's bayad (same rule as Day summary): paid on its delivery date, or paid later for one of its orders.
 	const shown = payments.filter(({ payment: p }) => !menu || toManilaInput(p.paid_at).slice(0, 10) === menu.delivery_date || (!!p.order_id && menuOf.get(p.order_id) === menu.id));
 	const voided = new Set(corrections.filter((c) => c.kind === 'void' && c.target_table === 'payments').map((c) => c.target_id));
@@ -31,7 +32,7 @@ export default function Bayad() {
 						<Txt variant="heading" className={`flex-1 ${voided.has(p.id) ? 'line-through text-muted' : ''}`} numberOfLines={1}>{customer}</Txt>
 						<Money>{peso(p.amount)}</Money>
 					</View>
-					<Txt variant="caption" className="text-muted">{p.number} · {METHODS.find((m) => m.value === p.method)?.label} · {toManilaInput(p.paid_at)}{voided.has(p.id) ? ' · Voided' : ''}</Txt>
+					<Txt variant="caption" className="text-muted">{p.number} · {pm.label(p.method)} · {toManilaInput(p.paid_at)}{voided.has(p.id) ? ' · Voided' : ''}</Txt>
 				</Card>
 			))}
 		</Screen>

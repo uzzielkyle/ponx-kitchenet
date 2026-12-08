@@ -5,6 +5,7 @@ import { ChevronRight, DatabaseBackup, KeyRound, LayoutGrid, Upload } from 'luci
 import { ResetPhone } from '@/ui/ResetPhone';
 import { LogoPicker } from '@/ui/LogoPicker';
 import { PayQrSettings } from '@/ui/PayQr';
+import { PayMethodsEditor } from '@/ui/PayMethodsEditor';
 import { useBrand } from '@/state/brand';
 import { COLLAGE_DEFAULTS } from '@/domain/caption/collageText';
 import { Screen } from '@/ui/Screen';
@@ -105,6 +106,8 @@ export default function Settings() {
 			<Field label="Dish line" value={tpl.item} onChangeText={(item) => setTpl({ ...tpl, item })} />
 			<Field label="Closing" value={tpl.footer} onChangeText={(footer) => setTpl({ ...tpl, footer })} multiline />
 
+			<SectionTitle>Payment methods</SectionTitle>
+			<PayMethodsEditor />
 			<SectionTitle>Payment QR codes</SectionTitle>
 			<PayQrSettings />
 			<SectionTitle>Backup</SectionTitle>

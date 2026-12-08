@@ -1,14 +1,17 @@
+import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, Tabs } from 'expo-router';
 import { AlertTriangle, CalendarDays, ClipboardList, HandCoins, Menu, Wallet } from 'lucide-react-native';
 import { useApp } from '@/state/app';
 import { useColors } from '@/ui/useColors';
 import { TabIcon } from '@/ui/TabIcon';
+import { ensurePayMethods } from '@/db/repos/payments';
 
 export default function MainLayout() {
 	const role = useApp((s) => s.role);
 	const c = useColors();
 	const insets = useSafeAreaInsets(); // fixed height would otherwise sit under Android's nav buttons
+	useEffect(() => { if (role === 'main') ensurePayMethods(); }, [role]); // phones set up before methods were editable
 	if (role !== 'main') return <Redirect href="/" />;
 	return (
 		<Tabs screenOptions={{

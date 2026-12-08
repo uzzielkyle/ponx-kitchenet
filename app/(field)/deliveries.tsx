@@ -8,9 +8,10 @@ import { Button } from '@/ui/Button';
 import { Card, Choices, EmptyState, Field } from '@/ui/bits';
 import { useField } from '@/ui/useField';
 import { usePayQr } from '@/ui/PayQr';
+import { usePayMethods } from '@/ui/usePayMethods';
 import { useSnack } from '@/ui/snackbar';
 import { collect, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
-import { METHODS, type Method } from '@/db/repos/payments';
+import { type Method } from '@/db/repos/payments';
 import { balanceSnapshot } from '@/sync/service';
 import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
@@ -27,6 +28,7 @@ export default function Deliveries() {
 	const [amt, setAmt] = useState('');
 	const [method, setMethod] = useState<Method>('cash');
 	const qr = usePayQr(setMethod);
+	const pm = usePayMethods();
 	const snap = balanceSnapshot();
 
 	const orders = useMemo(() => {
@@ -85,7 +87,7 @@ export default function Deliveries() {
 						{open === o.id ? (
 							<View className="gap-2">
 								<Field label="Amount collected" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" />
-								<Choices value={method} onChange={qr.pick} options={METHODS} />
+								<Choices value={method} onChange={qr.pick} options={pm.options} />
 								{qr.sheet}
 								<View className="flex-row gap-2">
 									<Button className="flex-1" variant="secondary" label="Cancel" onPress={() => setOpen(null)} />

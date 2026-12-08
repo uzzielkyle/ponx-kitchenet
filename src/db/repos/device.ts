@@ -2,6 +2,7 @@ import { v7 } from 'uuid';
 import { db } from '../client';
 import { setSetting } from './settings';
 import { seedCategories } from './glossary';
+import { ensurePayMethods } from './payments';
 import { hashPin } from '../../domain/pin.ts';
 
 export interface MainSetup { business: string; pageName: string; contact: string; pin: string }
@@ -22,4 +23,5 @@ export function setupMain(s: MainSetup): void {
 		setSetting('role', 'main', tx);
 	});
 	seedCategories();
+	ensurePayMethods();
 }

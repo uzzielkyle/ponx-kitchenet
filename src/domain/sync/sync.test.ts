@@ -201,3 +201,13 @@ test('10 sequential syncs with changes on both sides stay consistent', () => {
 	assert.equal(f1.get('menu_items', 'mi1')?.price, 12009);
 	assert.equal(sync(main, f1).mainApplied + sync(main, f1).fieldApplied, 0);
 });
+
+test("payment methods: Main's list reaches every Field phone; a Field phone cannot send its own", () => {
+	const { main, f1 } = setup();
+	main.write('pay_methods', { id: 'pm1', code: 'cash', label: 'Cash', sort_order: 0 });
+	f1.write('pay_methods', { id: 'pmF', code: 'x', label: 'Mine', sort_order: 0 });
+	const r = sync(main, f1);
+	assert.equal(f1.get('pay_methods', 'pm1')?.label, 'Cash');
+	assert.ok(!main.get('pay_methods', 'pmF'), 'Field rows of this table are never offered or applied');
+	assert.equal(r.rejected.length, 0);
+});
