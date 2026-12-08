@@ -6,25 +6,30 @@ import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Choices, EmptyState, SectionTitle, Toggle } from '@/ui/bits';
-import { MenuPicker } from '@/ui/MenuPicker';
 import { useSnack } from '@/ui/snackbar';
 import { fieldDevicesQuery } from '@/db/repos/capacity';
-import { menusQuery } from '@/db/repos/menus';
+import { menusQuery, type Menu } from '@/db/repos/menus';
 import { customersQuery } from '@/db/repos/customers';
 import { acceptShift, adoptCustomer, mergeInto, newNamesFrom, rejectedOf, restoreRejected, shiftClosesQuery, shiftSummary, undoAccept } from '@/db/repos/audit';
 import { usePayMethods } from '@/ui/usePayMethods';
-import { usePickedMenu } from '@/state/menuPick';
 import { likelyDuplicates } from '@/domain/names';
-import { peso } from '@/domain/money';
+import { peso, shortDate } from '@/domain/money';
 import { confirm, notify } from '@/platform/dialog';
-import { toManilaInput } from '@/domain/dates';
+import { activeMenu, todayManila, toManilaInput } from '@/domain/dates';
 
+/** Audit tab: the active menu only (decided 2026-12-08). Other days: Menu → Day summary. */
 export default function Audit() {
-	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const { data: menus } = useLiveQuery(menusQuery());
+	const menu = activeMenu(menus, todayManila());
+	if (!menu) return <Screen title="Audit"><EmptyState icon={ClipboardCheck} text="No open menu. Past days are in Menu → Day summary." /></Screen>;
+	return <Screen title={`Audit · ${shortDate(menu.delivery_date)}`}><AuditBody menu={menu} /></Screen>;
+}
+
+/** One menu's Field shifts to check and accept. Used by the Audit tab and Day summary. */
+export function AuditBody({ menu }: { menu: Menu }) {
+	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const { data: people } = useLiveQuery(customersQuery());
 	const { data: closes } = useLiveQuery(shiftClosesQuery());
-	const menu = usePickedMenu(menus);
 	const [fieldId, setFieldId] = useState('');
 	const [tick, setTick] = useState(0);
 	const [off, setOff] = useState<Set<string>>(new Set()); // unchecked = rejected (items) / not adopted yet (names)
@@ -37,7 +42,7 @@ export default function Audit() {
 	const mainPeople = people.filter((p) => p.origin_device_id !== fid);
 	const done = closes.filter((c) => c.field_id === fid && c.menu_id === menu?.id);
 
-	if (!fields.length) return <Screen title="Audit"><EmptyState icon={ClipboardCheck} text="No Field phones yet. Pair one in More → Field phones." /></Screen>;
+	if (!fields.length) return <EmptyState icon={ClipboardCheck} text="No Field phones yet. Pair one in More → Field phones." />;
 	const act = (fn: () => void, msg: string) => { try { fn(); setTick((t) => t + 1); show(msg); } catch (e) { notify((e as Error).message); } };
 	const flip = (id: string) => setOff((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 	// On = add as a new customer; off = rejected, its sales and bayad go under Walk-in. "Same as …" merges right away.
@@ -51,9 +56,8 @@ export default function Audit() {
 	};
 
 	return (
-		<Screen title="Audit" footer={s && menu ? <Button label="Accept shift" onPress={accept} disabled={!s.pending.length && !names.length} /> : undefined}>
+		<>
 			<Choices value={fid} onChange={setFieldId} options={fields.map((f) => ({ value: f.id, label: f.label }))} />
-			<MenuPicker menus={menus} current={menu} />
 			<Txt variant="caption" className="text-muted">Only what this Field phone has synced shows here. Sync first.</Txt>
 			{s ? (
 				<>
@@ -90,6 +94,7 @@ export default function Audit() {
 					</Card>
 				);
 			})}
+			{s ? <Button label="Accept shift" onPress={accept} disabled={!s.pending.length && !names.length} /> : null}
 			{done.length ? (
 				<>
 					<SectionTitle>Accepted</SectionTitle>
@@ -109,6 +114,6 @@ export default function Audit() {
 					))}
 				</>
 			) : null}
-		</Screen>
+		</>
 	);
 }

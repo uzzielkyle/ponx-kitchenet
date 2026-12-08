@@ -16,7 +16,7 @@ test('day summary: sales and collections per phone, prepared vs sold, deliveries
 		],
 		payments: [
 			{ id: 'p1', device: 'F1', method: 'cash', amount: 300, day: '2026-12-08', orderId: 'w1' },
-			{ id: 'p2', device: 'M', method: 'gcash', amount: 50, day: '2026-12-09', orderId: 'o1' }, // pahabol for this menu
+			{ id: 'p2', device: 'M', method: 'gcash', amount: 50, day: '2026-12-09', orderId: 'o1' }, // paid a later day: counts on that day, not here
 			{ id: 'p3', device: 'M', method: 'cash', amount: 999, day: '2026-12-07', orderId: null }, // another day
 		],
 		unpaid: new Map([['o1', 150], ['o2', 200], ['w1', 0]]),
@@ -24,7 +24,7 @@ test('day summary: sales and collections per phone, prepared vs sold, deliveries
 	assert.equal(s.byDevice.get('M')!.preorders, 200);
 	assert.equal(s.byDevice.get('F1')!.walkins, 300);
 	assert.equal(s.byDevice.get('F1')!.byMethod.get('cash'), 300);
-	assert.equal(s.byDevice.get('M')!.collected, 50);
+	assert.equal(s.byDevice.get('M')?.collected ?? 0, 0);
 	assert.deepEqual(s.dishes, [{ name: 'Adobo', prepared: 10, sold: 5 }]);
 	assert.deepEqual([s.delivered.length, s.undelivered.length, s.cancelled.length], [1, 1, 1]);
 	assert.deepEqual(s.utang, [{ customer: 'Nena', amount: 150 }], 'undelivered orders add no utang');

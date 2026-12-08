@@ -20,7 +20,7 @@ import { peso } from '@/domain/money';
 import { notify } from '@/platform/dialog';
 
 /** Where the saved bayad opens: each tab has its own copy, so Back and Done return to where Record bayad was opened. */
-export type BayadDetailPath = '/(main)/bayad/[id]' | '/(main)/orders/bayad/[id]' | '/(main)/more/customers/bayad/[id]';
+export type BayadDetailPath = '/(main)/bayad/[id]' | '/(main)/orders/bayad/[id]' | '/(main)/more/customers/bayad/[id]' | '/(main)/menu/bayad/[id]';
 
 export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: BayadDetailPath }) {
 	const params = useLocalSearchParams<{ name?: string; orderId?: string; credit?: string }>();

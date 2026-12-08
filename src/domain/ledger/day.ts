@@ -32,10 +32,9 @@ export function daySummary(input: DayInput): DaySummary {
 			sold.set(l.menuItemId, (sold.get(l.menuItemId) ?? 0) + served(l));
 		}
 	}
-	// A menu's bayad: paid on its delivery date, or paid for one of its orders on a later day ("pahabol").
-	const mine = new Set(input.orders.map((o) => o.id));
+	// A day's bayad = money that came in that day, whichever order it paid (decided 2026-12-08).
 	for (const p of input.payments) {
-		if (p.day !== input.date && !(p.orderId && mine.has(p.orderId))) continue;
+		if (p.day !== input.date) continue;
 		if (p.method === 'credit') continue; // credit used is not money collected
 		const d = dev(p.device);
 		d.byMethod.set(p.method, (d.byMethod.get(p.method) ?? 0) + p.amount);

@@ -5,7 +5,10 @@ import { useLiveQuery } from '@/ui/useLive';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Field, SectionTitle } from '@/ui/bits';
+import { Card, Choices, Field, SectionTitle } from '@/ui/bits';
+import { OrdersBody } from '../../orders/index';
+import { BentaBody } from '../../bayad/index';
+import { AuditBody } from '../../more/audit';
 import { useLedger } from '@/ui/useLedger';
 import { useSnack } from '@/ui/snackbar';
 import { closeMenu, menuItemsQuery, menusQuery, reopenMenu } from '@/db/repos/menus';
@@ -40,6 +43,7 @@ export default function DaySummary() {
 	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const { payments, corrections, ledgers } = useLedger();
 	const [pin, setPin] = useState('');
+	const [part, setPart] = useState<'summary' | 'orders' | 'benta' | 'audit'>('summary');
 	const show = useSnack((s) => s.show);
 	const pm = usePayMethods();
 	const menu = menus.find((m) => m.id === id);
@@ -88,6 +92,12 @@ export default function DaySummary() {
 					<Button variant="secondary" label="Reopen day" onPress={reopen} disabled={pin.length < 4} />
 				</Card>
 			) : null}
+			{/* Everything about this day in one place (decided 2026-12-08); the tabs show only the active menu. */}
+			<Choices value={part} onChange={setPart} options={[{ value: 'summary', label: 'Summary' }, { value: 'orders', label: 'Orders' }, { value: 'benta', label: 'Benta' }, { value: 'audit', label: 'Audit' }]} />
+			{part === 'orders' ? <OrdersBody menuId={menu.id} path="/(main)/menu/order/[id]" /> : null}
+			{part === 'benta' ? <BentaBody menu={menu} bayadPath="/(main)/menu/bayad/[id]" orderPath="/(main)/menu/order/[id]" /> : null}
+			{part === 'audit' ? <AuditBody menu={menu} /> : null}
+			{part === 'summary' ? <>
 			<SectionTitle>Sales and bayad by phone</SectionTitle>
 			{s.byDevice.size === 0 ? <Txt className="text-muted">Nothing yet.</Txt> : [...s.byDevice].map(([d, v]) => (
 				<Card key={d} className="gap-1">
@@ -116,6 +126,7 @@ export default function DaySummary() {
 				{s.utang.map((u) => <Row key={u.customer} label={u.customer} value={u.amount} />)}
 				<View className="flex-row justify-between border-t border-border pt-1"><Txt variant="heading">Total</Txt><Money>{peso(utangTotal)}</Money></View>
 			</Card>
+			</> : null}
 		</Screen>
 	);
 }

@@ -21,7 +21,8 @@ import { orderSlip, shareReceipt } from '@/services/receipts';
 import { canonicalizer, kulangOpen, lineCharge } from '@/domain/ledger';
 import { OrderKulang } from '@/ui/OrderKulang';
 
-export default function OrderEdit() {
+/** `bayadNew`: Record bayad inside the tab this page was opened from, so Back returns here. */
+export default function OrderEdit({ bayadNew = '/(main)/orders/bayad/new' }: { bayadNew?: '/(main)/orders/bayad/new' | '/(main)/menu/bayad/new' }) {
 	const { id, menuId } = useLocalSearchParams<{ id: string; menuId: string }>();
 	const { data: items } = useLiveQuery(menuItemsQuery(menuId), [menuId]);
 	const { data: rows } = useLiveQuery(orderRowsQuery(menuId), [menuId]);
@@ -88,7 +89,7 @@ export default function OrderEdit() {
 		return (
 			<Screen title={existing.order.number}
 				footer={status !== 'cancelled' && (!pay || pay.status !== 'paid')
-					? <Button label={unsettled ? 'Settle kulang first' : 'Record bayad'} disabled={unsettled} icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/orders/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} />
+					? <Button label={unsettled ? 'Settle kulang first' : 'Record bayad'} disabled={unsettled} icon={HandCoins} onPress={() => router.push({ pathname: bayadNew, params: { name: existing.customer, orderId: existing.order.id } })} />
 					: undefined}>
 				<Card className="gap-1">
 					<Txt variant="heading">{existing.customer}</Txt>
