@@ -104,7 +104,7 @@ export async function startMainHosting(onEvent: (e: MainEvent) => void): Promise
 	try {
 		const h = await hostLan(lanToken(), serve);
 		hosts.push(h);
-		lan = { ip: h.ip, port: h.port, token: lanToken() };
+		lan = { ip: h.ip, ips: h.ips, port: h.port, token: lanToken() };
 	} catch (e) { problems.push(`LAN: ${(e as Error).message}`); }
 	let nearby = false;
 	const notReady = await nearbyReady();
