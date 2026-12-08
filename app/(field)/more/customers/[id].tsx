@@ -1,6 +1,11 @@
 import { Linking, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Phone } from 'lucide-react-native';
+import { HandCoins, Phone } from 'lucide-react-native';
+import { useState } from 'react';
+import { SplitPay, toDrafts, toLines, type PayDraft } from '@/ui/SplitPay';
+import { splitPrefill, splitProblem } from '@/domain/ledger/split';
+import { useSnack } from '@/ui/snackbar';
+import { notify } from '@/platform/dialog';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -10,7 +15,7 @@ import { useField } from '@/ui/useField';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { useFieldCustomerBalances } from '@/ui/useFieldBalances';
 import { customersQuery } from '@/db/repos/customers';
-import { customerOrderRowsQuery } from '@/db/repos/field';
+import { collectMany, customerOrderRowsQuery } from '@/db/repos/field';
 import { lineCharge } from '@/domain/ledger';
 import { peso } from '@/domain/money';
 import { toManilaInput } from '@/domain/dates';
@@ -20,7 +25,9 @@ export default function FieldCustomer() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const { data: people } = useLiveQuery(customersQuery());
 	const { data: rows } = useLiveQuery(customerOrderRowsQuery(id), [id]);
-	const { pays } = useField();
+	const { pays, locked } = useField();
+	const [drafts, setDrafts] = useState<PayDraft[] | null>(null); // null = form closed
+	const show = useSnack((s) => s.show);
 	const pm = usePayMethods();
 	const { snap, balance } = useFieldCustomerBalances();
 	const p = people.find((x) => x.id === id);
@@ -43,6 +50,22 @@ export default function FieldCustomer() {
 				{p.address ? <Txt className="text-muted">{p.address}</Txt> : null}
 				{p.phone ? <Button small variant="tertiary" icon={Phone} label={`Call ${p.phone}`} onPress={() => Linking.openURL(`tel:${p.phone}`)} /> : null}
 			</Card>
+			{/* Utang bayad on Field (decided 2026-12-08): no order; Main's ledger pays the oldest utang first, extra becomes credit. */}
+			{drafts ? (
+				<Card className="gap-2">
+					<Txt variant="heading">Collect bayad</Txt>
+					<SplitPay drafts={drafts} onChange={setDrafts} due={Math.max(0, bal)} options={pm.options} />
+					<View className="flex-row gap-2">
+						<Button className="flex-1" variant="secondary" label="Cancel" onPress={() => setDrafts(null)} />
+						<Button className="flex-1" label="Save bayad" onPress={() => {
+							const lines = toLines(drafts);
+							const problem = splitProblem(lines, 0, null);
+							if (problem) return notify(problem);
+							try { collectMany(id, null, lines, ''); show(`Saved ${peso(lines.reduce((t, l) => t + l.amount, 0))} from ${p.name}`); setDrafts(null); } catch (e) { notify((e as Error).message); }
+						}} />
+					</View>
+				</Card>
+			) : !locked ? <Button icon={HandCoins} label={bal > 0 ? `Collect bayad · utang ${peso(bal)}` : 'Collect bayad'} onPress={() => setDrafts(toDrafts(splitPrefill(Math.max(0, bal), 0, 'cash')))} /> : null}
 			<SectionTitle>Orders on this phone</SectionTitle>
 			{orders.length ? orders.map(({ order: o, amount }) => (
 				<Card key={o.id} className="p-3 gap-1">

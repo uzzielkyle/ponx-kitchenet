@@ -48,7 +48,7 @@ export default function FieldBenta() {
 	const lines = bentaLedger(
 		[...mine].filter(([, o]) => o.walkin).map(([id, o]) => ({ id, number: o.number, device: fieldId, at: o.at, customer: o.who, total: o.total })),
 		[...mine].filter(([, o]) => !o.walkin).map(([id, o]) => ({ id: evOf.get(id) ?? id, orderId: id, number: o.number, device: fieldId, at: o.at, customer: o.who, total: o.total })),
-		todays.map(({ payment: p, customer }) => ({ id: p.id, number: p.number, device: fieldId, at: p.paid_at, customer: customer ?? '?', amount: p.amount, method: p.method, orderId: p.order_id })),
+		todays.map(({ payment: p, customer }) => ({ id: p.id, number: p.number, device: fieldId, at: p.paid_at, customer: customer ?? '?', amount: p.amount, method: p.method, orderId: p.order_id, toCredit: 0 })), // no order = utang bayad (Field has no Add credit)
 	);
 	const payLabel = (m: string) => (m === 'credit' ? 'from credit (not money)' : pm.label(m));
 	// Edit or undo until End shift (decided 2026-12-08); an accepted line goes back to Main's Audit as new.
