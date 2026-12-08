@@ -207,6 +207,7 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 - **Credit tracking**: the ledger now records which bayad paid which order (`allocs`, `toCredit`; tested). Benta shows "of which went to credit" and "Paid from credit"; each bayad row shows its part that went to credit; the order page shows "Paid from credit" and the customer's credit left. Credit still pays delivered orders automatically, oldest first.
 - **Orders list**: delivered + fully paid orders fold under "Done (n)", like Cancelled.
 - **Field demo** (dev builds): Setup → "Try as Field phone (demo data)" seeds Main's demo, then turns the phone into Field "Papa" as if just synced, with 2 walk-ins, a delivery + GCash bayad and an order change.
+- **Field tabs** now Sell · Orders · Benta · More. More = Sync with Main (opens the sync page, with a back arrow), Display (text size Normal/Large/Extra large for all Field pages; Sell as List / 2 / 3 squares per row; saved on the phone, not synced), Payment QR codes, This phone + Erase. Sell squares: tap adds one, a count bubble shows, − takes one back.
 
 ### To do
 9. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.

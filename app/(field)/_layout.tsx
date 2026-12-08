@@ -1,18 +1,24 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Redirect, Tabs } from 'expo-router';
-import { HandCoins, RefreshCw, ShoppingBag, Truck } from 'lucide-react-native';
+import { Pressable } from 'react-native';
+import { Redirect, Tabs, router } from 'expo-router';
+import { ChevronLeft, HandCoins, Menu, ShoppingBag, Truck } from 'lucide-react-native';
 import { useApp } from '@/state/app';
 import { useColors } from '@/ui/useColors';
 import { TabIcon } from '@/ui/TabIcon';
-import { FieldModeContext } from '@/ui/role';
+import { FieldModeContext, TextScaleContext } from '@/ui/role';
+import { useLiveQuery } from '@/ui/useLive';
+import { settingQuery } from '@/db/repos/settings';
 
 export default function FieldLayout() {
 	const role = useApp((s) => s.role);
 	const c = useColors();
 	const insets = useSafeAreaInsets(); // fixed height would otherwise sit under Android's nav buttons
+	const { data: ts } = useLiveQuery(settingQuery('field_text_scale'));
+	const scale = Number(ts[0]?.value ?? '1') || 1;
 	if (role !== 'field') return <Redirect href="/" />;
 	return (
 		<FieldModeContext.Provider value>
+		<TextScaleContext.Provider value={scale}>
 			<Tabs screenOptions={{
 			popToTopOnBlur: true, // leaving a tab resets it to its first page
 				headerShown: true, headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,
@@ -24,8 +30,11 @@ export default function FieldLayout() {
 				<Tabs.Screen name="sell" options={{ title: 'Sell', tabBarIcon: ({ focused }) => <TabIcon icon={ShoppingBag} focused={focused} /> }} />
 				<Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: ({ focused }) => <TabIcon icon={Truck} focused={focused} /> }} />
 				<Tabs.Screen name="benta" options={{ title: 'Benta', tabBarIcon: ({ focused }) => <TabIcon icon={HandCoins} focused={focused} /> }} />
-				<Tabs.Screen name="sync" options={{ title: 'Sync', tabBarIcon: ({ focused }) => <TabIcon icon={RefreshCw} focused={focused} /> }} />
+				<Tabs.Screen name="sync" options={{ title: 'Sync', href: null, // opened from More
+					headerLeft: () => <Pressable onPress={() => router.navigate('/(field)/more')} accessibilityRole="button" accessibilityLabel="Back to More" className="w-14 h-14 items-center justify-center"><ChevronLeft size={28} color={c.text} /></Pressable> }} />
+				<Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: ({ focused }) => <TabIcon icon={Menu} focused={focused} /> }} />
 			</Tabs>
+		</TextScaleContext.Provider>
 		</FieldModeContext.Provider>
 	);
 }

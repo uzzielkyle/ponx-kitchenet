@@ -1,5 +1,6 @@
 import { Text, type TextProps } from 'react-native';
-import { useFieldMode } from './role';
+import { useContext } from 'react';
+import { TextScaleContext, useFieldMode } from './role';
 import { palette } from '../theme/tokens';
 
 // A caller's color class must replace the default: NativeWind resolves two text colors by stylesheet order, not class order.
@@ -15,10 +16,15 @@ const variants = {
 } as const;
 
 export type TxtVariant = keyof typeof variants;
+// Field px sizes [font, line] per variant, for the text size setting.
+const fieldPx: Record<TxtVariant, [number, number]> = { display: [30, 36], title: [24, 30], heading: [20, 26], body: [18, 26], label: [16, 22], caption: [14, 18] };
 
-export function Txt({ variant = 'body', className = '', ...p }: TextProps & { variant?: TxtVariant; className?: string }) {
+export function Txt({ variant = 'body', className = '', style, ...p }: TextProps & { variant?: TxtVariant; className?: string }) {
 	const field = useFieldMode();
-	return <Text className={`${colorClass.test(className) ? '' : 'text-text '}${variants[variant][field ? 1 : 0]} ${className}`} {...p} />;
+	const scale = useContext(TextScaleContext);
+	const [fs, lh] = fieldPx[variant];
+	const scaled = field && scale !== 1 ? [{ fontSize: Math.round(fs * scale), lineHeight: Math.round(lh * scale) }, style] : style;
+	return <Text className={`${colorClass.test(className) ? '' : 'text-text '}${variants[variant][field ? 1 : 0]} ${className}`} style={scaled} {...p} />;
 }
 
 /** Prices: tabular numbers, SemiBold. */

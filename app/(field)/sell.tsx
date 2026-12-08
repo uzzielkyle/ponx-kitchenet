@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Lock, ShoppingBag } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Screen } from '@/ui/Screen';
@@ -16,6 +16,7 @@ import { recordSale, type PayMode } from '@/db/repos/field';
 import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
 import { notify } from '@/platform/dialog';
+import { useSellLayout } from '@/ui/FieldDisplaySettings';
 
 export default function Sell() {
 	const { menu, rows, locked } = useField(true);
@@ -28,6 +29,7 @@ export default function Sell() {
 	const pm = usePayMethods();
 	const [paid, setPaid] = useState('');
 	const [ref, setRef] = useState('');
+	const layout = useSellLayout();
 	const total = rows.reduce((t, r) => t + (cart[r.id] ?? 0) * r.price, 0);
 
 	if (!menu) return <Screen title="Sell"><EmptyState icon={ShoppingBag} text="No menu for today yet. Sync with the Main phone to get today’s menu." action="Sync now" onAction={() => router.push('/(field)/sync')} /></Screen>;
@@ -49,7 +51,34 @@ export default function Sell() {
 	return (
 		<Screen title="Sell" footer={<Button label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />}>
 			{rows.length === 0 ? <Txt className="text-muted">This menu has no dishes yet. Sync again later.</Txt> : null}
-			{rows.map((r) => (
+			{layout !== 'list' ? (
+				<View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
+					{rows.map((r) => {
+						const n = cart[r.id] ?? 0;
+						const set = (v: number) => setCart({ ...cart, [r.id]: v });
+						return (
+							<View key={r.id} style={{ width: layout === '3' ? '33.333%' : '50%', padding: 4 }}>
+								{/* Square: tap adds one; − takes one back (decided 2026-12-08). */}
+								<Pressable onPress={() => set(n + 1)} accessibilityRole="button" accessibilityLabel={`Add ${r.name}, ${n} in cart`}
+									className={`aspect-square rounded-card border p-2 justify-between ${n ? 'bg-primary-tint border-primary' : 'bg-surface border-border'}`}>
+									<Txt variant={layout === '3' ? 'label' : 'heading'} numberOfLines={3}>{r.name}</Txt>
+									<View>
+										<Money>{peso(r.price)}</Money>
+										<Txt variant="caption" className="text-muted">{r.sold} sold</Txt>
+									</View>
+								</Pressable>
+								{n ? <>
+									<View pointerEvents="none" className="absolute top-1 right-1 min-w-9 h-9 px-2 rounded-full bg-primary items-center justify-center"><Txt className="text-on-primary font-bold">{n}</Txt></View>
+									<Pressable onPress={() => set(n - 1)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`}
+										className="absolute bottom-1 right-1 w-12 h-12 rounded-full bg-surface border border-primary items-center justify-center">
+										<Txt variant="title" className="text-primary">−</Txt>
+									</Pressable>
+								</> : null}
+							</View>
+						);
+					})}
+				</View>
+			) : rows.map((r) => (
 				<Card key={r.id} className="gap-2">
 					<View className="flex-row justify-between items-start gap-2">
 						<Txt variant="heading" className="flex-1">{r.name}</Txt>
