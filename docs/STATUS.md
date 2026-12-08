@@ -232,3 +232,9 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
   then `adb -s 204e2517 install -r app/build/outputs/apk/release/app-release.apk` (phone: OPPO CPH2641, arm64). If a native C++ step is OOM-killed, run its ninja dir with `-j1` (e.g. `/opt/android-sdk/cmake/3.22.1/bin/ninja -C node_modules/@shopify/react-native-skia/android/.cxx/RelWithDebInfo/<hash>/arm64-v8a -j1`) and rebuild.
 - New typed routes need a short `CI=1 npx expo start` (≈60 s) before `tsc` sees them.
 - `postinstall` restores `fix-prefab.gradle` for expo-nearby-connections 1.1.1.
+
+### Release APK for the family (decided 2026-12-08)
+- Sent as a file (Messenger/Drive), not Google Play. Version 1.0.0 = versionCode 1; bump both (`app.json` `version`, android `versionCode`) for each update.
+- Signed with `credentials/kitchenet-release.jks` (+ `credentials/keystore.properties`), git-ignored; `plugins/withReleaseSigning.js` wires it into `android/app/build.gradle` (falls back to the debug key if the folder is missing). Keep a copy of `credentials/` off the laptop: updates must use the same key.
+- Build: same low-memory command as above but through mise for Java 17: `cd android && ... mise exec -- ./gradlew app:assembleRelease ...`, then `cp android/app/build/outputs/apk/release/app-release.apk dist/KitcheNet-<version>.apk` (`dist/` is git-ignored). Check: `apksigner verify --print-certs` SHA-256 = bc2f69ed…57640.
+- A phone with the old test-key app must uninstall it first (different key).
