@@ -12,6 +12,7 @@
     "postinstall": "node -e \"const f=require('fs'),t='node_modules/expo-nearby-connections/android/fix-prefab.gradle';if(!f.existsSync(t))f.copyFileSync('node_modules/react-native-nitro-modules/android/fix-prefab.gradle',t)\""
   },
   "dependencies": {
+    "@expo-google-fonts/cormorant-garamond": "^0.4.1",
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.18",

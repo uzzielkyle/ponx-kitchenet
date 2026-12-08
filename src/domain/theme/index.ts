@@ -15,9 +15,14 @@ export const THEME_NAMES: Record<ThemeId, string> = {
 };
 
 /** Everyday backgrounds (used with the 'plain' theme). */
-export const PATTERNS = ['doodles', 'banig', 'wash', 'none'] as const;
+/** Solid dark looks first (decided 2026-12-08: plum + gold is the default); the older light backgrounds stay selectable. */
+export const PATTERNS = ['plum', 'aubergine', 'charcoal', 'doodles', 'banig', 'wash', 'none'] as const;
 export type Pattern = (typeof PATTERNS)[number];
-export const PATTERN_NAMES: Record<Pattern, string> = { doodles: 'Food doodles', banig: 'Banig weave', wash: 'Soft color', none: 'Plain white' };
+export const DEFAULT_PATTERN: Pattern = 'plum';
+export const PATTERN_NAMES: Record<Pattern, string> = {
+	plum: 'Plum & gold', aubergine: 'Aubergine & lilac', charcoal: 'Charcoal & violet',
+	doodles: 'Food doodles', banig: 'Banig weave', wash: 'Soft color', none: 'Plain white',
+};
 
 // Lunar New Year day; shortcut: table ends 2035, extend it then.
 const CNY: Record<number, string> = {

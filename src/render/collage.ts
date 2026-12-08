@@ -1,9 +1,9 @@
 import { ImageFormat, type SkCanvas, type SkImage, type SkFont } from '@shopify/react-native-skia';
 import { canvasHeight, CANVAS, type Aspect, type Page, type Tile } from '../domain/layout/index.ts';
 import type { Pattern, ThemeId } from '../domain/theme/index.ts';
-import { collageThemes, everydayMotifColors, type CollageTheme } from '../theme/tokens';
+import { collageThemes, everydayMotifColors, solidLooks, type CollageTheme } from '../theme/tokens';
 import { peso } from '../domain/money.ts';
-import { loadFaces, loadImage, font, width, rrect, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
+import { loadFaces, loadImage, font, width, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
 import { drawPattern } from './patterns';
 
 export interface CollageInfo {
@@ -30,7 +30,7 @@ function fit(tf: Parameters<typeof font>[0], text: string, max: number, min: num
 }
 
 /**
- * Collage renderer (decided 2026-12-08): square photos, round price badges, occasion themes with a faint
+ * Collage renderer (decided 2026-12-08): square photos, square price tags, occasion themes with a faint
  * background motif, and 7 layout styles (the page's tiles say how each dish is drawn).
  */
 export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{ png: Uint8Array; base64: string }[]> {
@@ -40,7 +40,10 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	const logo = await loadImage(info.logo);
 	const W = CANVAS.width, H = canvasHeight(info.aspect);
 	const base = collageThemes[info.theme];
-	const T: CollageTheme = info.theme === 'plain' ? { ...base, motif: info.pattern, motifColors: everydayMotifColors[info.pattern] } : base;
+	const p = info.pattern;
+	const T: CollageTheme = info.theme !== 'plain' ? base
+		: p === 'plum' || p === 'aubergine' || p === 'charcoal' ? solidLooks[p]
+		: { ...base, motif: p, motifColors: everydayMotifColors[p] };
 
 	return pages.map((page) => {
 		const s = surface(W, H);
@@ -111,14 +114,14 @@ function drawHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
 
 const badgeW = ({ tf }: Ctx, text: string, size: number) => width(font(tf[700], size), text) + size * 1.2;
 
-/** Price pill badge, right edge at `right`, centred on the name line whose baseline is `baseline` (decided 2026-12-08: in line with the name). */
+/** Price tag, right edge at `right`, centred on the name line whose baseline is `baseline` (decided 2026-12-08: in line with the name). */
 function priceBadge(x: Ctx, text: string, right: number, baseline: number, nameSize: number, size: number) {
 	const { c, T, tf } = x;
 	const pf = font(tf[700], size);
 	const w = badgeW(x, text, size);
 	const h = size * 1.75;
 	const cy = baseline - nameSize * 0.36; // middle of the name's capitals
-	c.drawRRect(rrect(right - w, cy - h / 2, w, h, h / 2), paint(T.accent));
+	c.drawRect({ x: right - w, y: cy - h / 2, width: w, height: h }, paint(T.accent)); // square tag, not a pill (decided 2026-12-08)
 	c.drawText(text, right - w + size * 0.6, cy + size * 0.36, paint(T.onAccent), pf);
 }
 

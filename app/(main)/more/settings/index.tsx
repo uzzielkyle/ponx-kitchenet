@@ -22,7 +22,7 @@ import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from '@/ui/snackbar';
 import { makeBackup, pickBackup } from '@/services/backup';
 import { LAYOUT_NAMES, LAYOUT_STYLES, type Aspect, type LayoutStyle } from '@/domain/layout';
-import { PATTERN_NAMES, PATTERNS, type Pattern } from '@/domain/theme';
+import { DEFAULT_PATTERN, PATTERN_NAMES, PATTERNS, type Pattern } from '@/domain/theme';
 
 export default function Settings() {
 	const s0 = allSettings();
@@ -32,7 +32,7 @@ export default function Settings() {
 	});
 	const [aspect, setAspect] = useState<Aspect>((s0.default_aspect as Aspect) ?? '1:1');
 	const [style, setStyle] = useState<LayoutStyle>((s0.collage_style as LayoutStyle) ?? 'hero');
-	const [pattern, setPattern] = useState<Pattern>((s0.collage_pattern as Pattern) ?? 'doodles');
+	const [pattern, setPattern] = useState<Pattern>((s0.collage_pattern as Pattern) ?? DEFAULT_PATTERN);
 	const [tpl, setTpl] = useState(getTemplate());
 	const [pin, setPin] = useState({ old: '', next: '' });
 	const [busy, setBusy] = useState(false);

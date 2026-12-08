@@ -87,3 +87,10 @@ export const collageThemes = {
 export const everydayMotifColors: Record<'doodles' | 'banig' | 'wash' | 'none', string[]> = {
 	doodles: ['#7C3AED', '#F59E0B', '#16A34A'], banig: ['#C08A4B', '#7C3AED'], wash: ['#C4B5FD', '#FDE68A', '#A7F3D0'], none: [],
 };
+
+/** Solid dark everyday looks (decided 2026-12-08): one deep color, cream text, one accent, no motif. */
+export const solidLooks = {
+	plum: { bg: '#3A1C42', ink: '#F6EFE2', muted: '#CDBBD2', accent: '#E2C28A', onAccent: '#3A1C42', rule: '#6A4A70', tint: '#4C2A55', motif: 'none', motifColors: [] },
+	aubergine: { bg: '#2A1733', ink: '#F6EFE2', muted: '#C3B3CC', accent: '#C9A7EB', onAccent: '#2A1733', rule: '#56405F', tint: '#3A2445', motif: 'none', motifColors: [] },
+	charcoal: { bg: '#1E1C22', ink: '#F6EFE2', muted: '#BDB8C4', accent: '#A78BFA', onAccent: '#1E1C22', rule: '#46424D', tint: '#2C2931', motif: 'none', motifColors: [] },
+} satisfies Record<string, CollageTheme>;

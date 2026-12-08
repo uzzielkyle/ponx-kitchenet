@@ -8,8 +8,9 @@ const FONT_FILES = {
 	600: require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'),
 	700: require('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf'),
 	// Collage titles and section names (decided 2026-12-08): warm serif.
-	serif: require('@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.ttf'),
-	serifRegular: require('@expo-google-fonts/fraunces/400Regular/Fraunces_400Regular.ttf'),
+	// Restaurant-menu serif (decided 2026-12-08: Cormorant Garamond replaces Fraunces on the collage).
+	serif: require('@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf'),
+	serifRegular: require('@expo-google-fonts/cormorant-garamond/500Medium_Italic/CormorantGaramond_500Medium_Italic.ttf'),
 } as const;
 export type Weight = keyof typeof FONT_FILES;
 
