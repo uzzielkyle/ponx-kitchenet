@@ -13,12 +13,13 @@ import { useSnack } from '@/ui/snackbar';
 import { notify, confirm } from '@/platform/dialog';
 import { dishesQuery } from '@/db/repos/glossary';
 import {
-	addDishToMenu, deleteMenu, menuItemsQuery, menusQuery, removeMenuItem, restoreMenuItem,
+	addDishToMenu, deleteMenu, menuItemsQuery, menuOrderCount, menusQuery, removeMenuItem, restoreMenuItem,
 	setItemPrice, toggleHighlight, updateMenu, type MenuRow,
 } from '@/db/repos/menus';
 import { peso, shortDate } from '@/domain/money';
 import { parsePeso, centavosToInput } from '@/domain/money.parse';
 import type { Aspect } from '@/domain/layout';
+import { menuDeleteBlock, todayManila } from '@/domain/dates';
 
 function PriceInput({ row, closed }: { row: MenuRow; closed: boolean }) {
 	const [v, setV] = useState(centavosToInput(row.price));
@@ -52,10 +53,12 @@ export default function MenuBuilder() {
 		try { removeMenuItem(row.id); } catch (e) { return notify((e as Error).message); }
 		show(`${row.name} removed`, () => restoreMenuItem(row.id));
 	};
+	const orderCount = menuOrderCount(menu.id);
+	const delBlock = menuDeleteBlock(menu, todayManila(), orderCount);
 	const del = async () => {
-		if (!(await confirm('Delete this menu?', `${shortDate(menu.delivery_date)} and its items will be removed.`, 'Delete'))) return;
-		deleteMenu(menu.id);
-		router.back();
+		const also = orderCount ? ` Its ${orderCount} pre-order(s) will be cancelled.` : '';
+		if (!(await confirm('Delete this menu?', `${shortDate(menu.delivery_date)} and its items will be removed.${also}`, 'Delete'))) return;
+		try { deleteMenu(menu.id); router.back(); } catch (e) { notify((e as Error).message); }
 	};
 
 	return (
@@ -107,7 +110,7 @@ export default function MenuBuilder() {
 				</Card>
 			))}
 			</>}
-			<Button variant="destructive" icon={Trash2} label="Delete menu" onPress={del} className="mt-6" />
+			{delBlock ? <Txt variant="caption" className="text-muted mt-6">{delBlock}</Txt> : <Button variant="destructive" icon={Trash2} label="Delete menu" onPress={del} className="mt-6" />}
 		</Screen>
 	);
 }

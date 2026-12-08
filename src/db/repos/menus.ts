@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import { db, type DB, type Tx } from '../client';
-import { categories, dishes, menu_items, menus } from '../schema';
+import { categories, dishes, menu_items, menus, orders } from '../schema';
+import { menuDeleteBlock, todayManila } from '../../domain/dates.ts';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { MAX_HIGHLIGHTS, type Aspect, type LayoutItem } from '../../domain/layout/index.ts';
 
@@ -77,8 +78,19 @@ export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'sta
 	db.transaction((tx) => tx.update(menus).set({ ...patch, ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
 }
 
+export const menuOrderCount = (id: string) => db.select().from(orders).where(and(eq(orders.menu_id, id), isNull(orders.deleted_at), ne(orders.status, 'cancelled'))).all().length;
+
+/** Deletes a menu if the rule allows it; a future menu's pre-orders are cancelled with it. */
 export function deleteMenu(id: string): void {
-	db.transaction((tx) => tx.update(menus).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
+	db.transaction((tx) => {
+		const m = tx.select().from(menus).where(eq(menus.id, id)).get();
+		if (!m) return;
+		const open = tx.select().from(orders).where(and(eq(orders.menu_id, id), isNull(orders.deleted_at), ne(orders.status, 'cancelled'))).all();
+		const why = menuDeleteBlock(m, todayManila(), open.length);
+		if (why) throw new Error(why);
+		for (const o of open) tx.update(orders).set({ status: 'cancelled', ...stampUpdate(tx) }).where(eq(orders.id, o.id)).run();
+		tx.update(menus).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(menus.id, id)).run();
+	});
 }
 
 /** Adds a dish at its default price; re-adding a dish already on the menu is a no-op. */

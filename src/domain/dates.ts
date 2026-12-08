@@ -32,3 +32,10 @@ export function weekStart(iso: string): string {
 	const dow = new Date(iso + 'T00:00:00Z').getUTCDay(); // 0 = Sun
 	return addDays(iso, -((dow + 6) % 7));
 }
+
+/** Why a menu cannot be deleted, or null if it can (decided 2026-12-08): past never; today only a draft with no orders; future always (its orders get cancelled). */
+export function menuDeleteBlock(m: { delivery_date: string; status: string }, today: string, orderCount: number): string | null {
+	if (m.delivery_date < today) return 'Past menus stay for the records.';
+	if (m.delivery_date === today && (orderCount > 0 || m.status !== 'draft')) return 'Today’s menu is already posted or has orders. End the day instead.';
+	return null;
+}

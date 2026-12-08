@@ -56,3 +56,13 @@ test('weekStart: Monday of the Mon–Sun week', async () => {
 	assert.equal(weekStart('2026-12-13'), '2026-12-07'); // Sun stays in the same week
 	assert.equal(weekStart('2027-01-01'), '2026-12-28'); // across the year
 });
+
+test('menuDeleteBlock: past never, today only an unposted draft with no orders, future always', async () => {
+	const { menuDeleteBlock } = await import('./dates.ts');
+	const t = '2026-12-08';
+	assert.match(menuDeleteBlock({ delivery_date: '2026-12-07', status: 'draft' }, t, 0)!, /Past/);
+	assert.equal(menuDeleteBlock({ delivery_date: t, status: 'draft' }, t, 0), null);
+	assert.ok(menuDeleteBlock({ delivery_date: t, status: 'posted' }, t, 0));
+	assert.ok(menuDeleteBlock({ delivery_date: t, status: 'draft' }, t, 1));
+	assert.equal(menuDeleteBlock({ delivery_date: '2026-12-09', status: 'capacity_set' }, t, 5), null);
+});
