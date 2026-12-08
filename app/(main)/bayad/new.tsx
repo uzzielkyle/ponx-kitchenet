@@ -1,17 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from '@/ui/useLive';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Choices, Field } from '@/ui/bits';
-import { usePayQr } from '@/ui/PayQr';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { NameField } from '@/ui/NameField';
 import { useLedger } from '@/ui/useLedger';
+import { useSnack } from '@/ui/snackbar';
+import { SplitPay, toDrafts, toLines, type PayDraft } from '@/ui/SplitPay';
 import { customersQuery } from '@/db/repos/customers';
-import { recordPayment, type Method } from '@/db/repos/payments';
-import { parsePeso } from '@/domain/money.parse';
+import { recordPayments } from '@/db/repos/payments';
+import { splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { normalizeName } from '@/domain/names';
 import { fromManilaInput, toManilaInput } from '@/domain/dates';
 import { peso } from '@/domain/money';
@@ -23,63 +24,56 @@ export type BayadDetailPath = '/(main)/bayad/[id]' | '/(main)/orders/bayad/[id]'
 export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: BayadDetailPath }) {
 	const params = useLocalSearchParams<{ name?: string; orderId?: string; credit?: string }>();
 	const [name, setName] = useState(params.name ?? '');
-	const [amount, setAmount] = useState('');
-	const [method, setMethod] = useState<Method>('cash');
-	const qr = usePayQr(setMethod);
 	const pm = usePayMethods();
+	const show = useSnack((s) => s.show);
 	const [reference, setReference] = useState('');
 	const [paidAt, setPaidAt] = useState(toManilaInput(new Date().toISOString()));
 	const [orderId, setOrderId] = useState(params.orderId ?? '');
+	const [typed, setTyped] = useState<PayDraft[] | null>(null); // null = use the suggested split
 	const { ledgers, input } = useLedger();
 	const { data: people } = useLiveQuery(customersQuery());
 	const cust = people.find((p) => p.name_normalized === normalizeName(name));
 	const ledger = cust ? ledgers.get(cust.id) : undefined;
-	const unpaid = useMemo(() => input.orders.filter((o) => ledger?.orders.get(o.id) && ledger.orders.get(o.id)!.status !== 'paid'), [input, ledger]);
-	// Paying with credit (decided 2026-12-08): only when they have credit; it goes to one order, delivered or not.
-	const creditLeft = Math.max(0, -(ledger?.balance ?? 0));
-	const useCredit = method === 'credit';
-	const due = (o: (typeof input.orders)[number]) => o.charge - (ledger?.orders.get(o.id)?.paid ?? 0);
-	const creditOrders = useMemo(() => input.orders.filter((o) => cust && o.customerId === cust.id && !o.cancelled && due(o) > 0), [input, cust, ledger]); // eslint-disable-line react-hooks/exhaustive-deps
-	const methodOptions = creditLeft && !params.credit ? [...pm.options, { value: 'credit', label: `Credit (${peso(creditLeft)})` }] : pm.options;
+
+	// Open orders of this customer, delivered or not (credit can pay one ahead of delivery).
+	const orderDue = (o: (typeof input.orders)[number]) => o.charge - (ledger?.orders.get(o.id)?.paid ?? 0);
+	const open = input.orders.filter((o) => cust && o.customerId === cust.id && !o.cancelled && orderDue(o) > 0);
+	const picked = open.find((o) => o.id === orderId);
+	// Credit (decided 2026-12-08): only with an order; it pays in full when it covers the order.
+	const creditLeft = params.credit ? 0 : Math.max(0, -(ledger?.balance ?? 0));
+	const due = picked ? orderDue(picked) : params.credit ? null : Math.max(0, ledger?.balance ?? 0) || null;
+	const drafts = typed ?? toDrafts(splitPrefill(due ?? 0, picked ? creditLeft : 0, 'cash'));
+	const options = creditLeft && picked ? [...pm.options, { value: 'credit', label: `Credit (${peso(creditLeft)})` }] : pm.options;
+	const needsRef = drafts.some((d) => d.method !== 'cash' && d.method !== 'credit');
 
 	const save = () => {
-		const cents = parsePeso(amount);
 		const at = fromManilaInput(paidAt);
-		if (!cents) return notify('Enter the amount paid');
 		if (!at) return notify('Check the date', 'Use YYYY-MM-DD HH:MM');
-		if (useCredit && !orderId) return notify('Choose which order the credit pays');
-		if (useCredit && cents > creditLeft) return notify(`Only ${peso(creditLeft)} credit is left`);
+		const lines = toLines(drafts);
+		const problem = splitProblem(lines, creditLeft, picked ? orderDue(picked) : null);
+		if (problem) return notify(problem);
 		try {
-			const id = recordPayment({ customerName: name, amount: cents, method, reference, paidAt: at, orderId: orderId || null });
-			router.replace({ pathname: detail, params: { id } });
+			const ids = recordPayments(lines.map((l) => ({ customerName: name, amount: l.amount, method: l.method, reference: l.method === 'cash' || l.method === 'credit' ? '' : reference, paidAt: at, orderId: orderId || null })));
+			if (ids.length > 1) show(`Saved ${ids.length} bayad`);
+			router.replace({ pathname: detail, params: { id: ids[0]! } });
 		} catch (e) { notify((e as Error).message); }
 	};
 	return (
 		<Screen title={params.credit ? 'Add credit' : 'Record bayad'} footer={<Button label={params.credit ? 'Save credit' : 'Save bayad'} onPress={save} />}>
 			{params.credit ? <Txt variant="caption" className="text-muted">Money paid in advance. It becomes credit and pays their next orders automatically.</Txt> : null}
-			<NameField value={name} onChange={setName} />
+			<NameField value={name} onChange={(n) => { setName(n); setTyped(null); }} />
 			{ledger ? <Txt className={ledger.balance > 0 ? 'text-danger-ink' : 'text-success-ink'}>{ledger.balance > 0 ? `Utang ${peso(ledger.balance)}` : ledger.balance < 0 ? `Credit ${peso(-ledger.balance)}` : 'Fully paid'}</Txt> : null}
-			<Field label="Amount (₱)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
-			{ledger && ledger.balance > 0 ? <Button small variant="secondary" label={`Pay all ${peso(ledger.balance)}`} onPress={() => setAmount(String(ledger.balance / 100))} /> : null}
-			<Txt variant="label">Method</Txt>
-			<Choices value={method} onChange={(v: Method) => { if (v === 'credit') { setMethod(v); setReference(''); } else qr.pick(v); }} options={methodOptions} />
-			{qr.sheet}
-			{useCredit ? <Txt variant="caption" className="text-muted">No new money: this uses {peso(creditLeft)} credit they already paid, for the order you choose below.</Txt> : null}
-			{method !== 'cash' && !useCredit ? <Field label="Reference no." value={reference} onChangeText={setReference} placeholder="GCash/Maya ref" /> : null}
-			<Field label="Paid at" value={paidAt} onChangeText={setPaidAt} hint="YYYY-MM-DD HH:MM" />
-			{useCredit ? (
-				<>
-					<Txt variant="label">Which order does the credit pay?</Txt>
-					{creditOrders.length ? <Choices value={orderId} onChange={(id: string) => { setOrderId(id); const o = creditOrders.find((x) => x.id === id); if (o) setAmount(String(Math.min(due(o), creditLeft) / 100)); }}
-						options={creditOrders.map((o) => ({ value: o.id, label: `${o.number} · ${peso(due(o))}${o.delivered ? '' : ' · not delivered'}` }))} />
-						: <Txt className="text-muted">No open orders for this customer.</Txt>}
-				</>
-			) : unpaid.length ? (
+			{open.length && !params.credit ? (
 				<>
 					<Txt variant="label">For which order?</Txt>
-					<Choices value={orderId} onChange={setOrderId} options={[{ value: '', label: 'Oldest first' }, ...unpaid.map((o) => ({ value: o.id, label: `${o.number} · ${peso(o.charge - (ledger?.orders.get(o.id)?.paid ?? 0))}` }))]} />
+					<Choices value={orderId} onChange={(id: string) => { setOrderId(id); setTyped(null); }}
+						options={[{ value: '', label: 'Oldest first' }, ...open.map((o) => ({ value: o.id, label: `${o.number} · ${peso(orderDue(o))}${o.delivered ? '' : ' · not delivered'}` }))]} />
 				</>
 			) : null}
+			{creditLeft && !picked ? <Txt variant="caption" className="text-muted">Pick an order to pay it with their {peso(creditLeft)} credit.</Txt> : null}
+			<SplitPay drafts={drafts} onChange={setTyped} options={options} due={due} />
+			{needsRef ? <Field label="Reference no." value={reference} onChangeText={setReference} placeholder="GCash/Maya ref" /> : null}
+			<Field label="Paid at" value={paidAt} onChangeText={setPaidAt} hint="YYYY-MM-DD HH:MM" />
 		</Screen>
 	);
 }

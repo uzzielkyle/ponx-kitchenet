@@ -94,16 +94,28 @@ export function markDelivered(orderId: string): void {
 }
 
 export function collect(customerId: string, orderId: string | null, amount: number, method: Method, reference: string): string {
-	if (!Number.isInteger(amount) || amount <= 0) throw new Error('Enter the amount collected');
-	if (method === 'credit' && !orderId) throw new Error('Credit pays a specific order');
+	return collectMany(customerId, orderId, [{ method, amount }], reference)[0]!;
+}
+
+/** Split collect: one bayad per method, all saved or none (decided 2026-12-08). Zero lines are skipped. */
+export function collectMany(customerId: string, orderId: string | null, lines: { method: Method; amount: number }[], reference: string): string[] {
+	const parts = lines.filter((l) => l.amount !== 0);
+	if (!parts.length) throw new Error('Enter the amount collected');
+	for (const l of parts) {
+		if (!Number.isInteger(l.amount) || l.amount <= 0) throw new Error('Enter the amount collected');
+		if (l.method === 'credit' && !orderId) throw new Error('Credit pays a specific order');
+	}
 	return db.transaction((tx) => {
 		if (orderId) assertKulangSettled(tx, orderId, 'collecting on this order (use Change order)');
-		const s = stampNew(tx);
-		tx.insert(payments).values({
-			...s, number: formatNumber(getSetting('device_prefix', tx) ?? 'F', takeCounter('next_payment_no', tx)), customer_id: customerId,
-			order_id: orderId, amount, method, reference: reference.trim() || null, paid_at: new Date().toISOString(),
-		}).run();
-		return s.id;
+		const at = new Date().toISOString();
+		return parts.map((l) => {
+			const s = stampNew(tx);
+			tx.insert(payments).values({
+				...s, number: formatNumber(getSetting('device_prefix', tx) ?? 'F', takeCounter('next_payment_no', tx)), customer_id: customerId,
+				order_id: orderId, amount: l.amount, method: l.method, reference: l.method === 'cash' || l.method === 'credit' ? null : reference.trim() || null, paid_at: at,
+			}).run();
+			return s.id;
+		});
 	});
 }
 

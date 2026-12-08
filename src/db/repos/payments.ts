@@ -50,9 +50,18 @@ export const correctionsQuery = () => db.select().from(corrections).where(isNull
 export interface PaymentInput { customerName: string; amount: number; method: Method; reference: string; paidAt: string; orderId: string | null }
 
 export function recordPayment(input: PaymentInput): string {
-	if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error('Amount must be more than zero');
-	if (input.method === 'credit' && !input.orderId) throw new Error('Choose which order the credit pays');
-	return db.transaction((tx) => {
+	return recordPayments([input])[0]!;
+}
+
+/** Split bayad (decided 2026-12-08): one row per method, all saved or none. Zero-amount lines are skipped. */
+export function recordPayments(inputs: PaymentInput[]): string[] {
+	const parts = inputs.filter((i) => i.amount !== 0);
+	if (!parts.length) throw new Error('Enter the amount paid');
+	for (const i of parts) {
+		if (!Number.isInteger(i.amount) || i.amount <= 0) throw new Error('Amount must be more than zero');
+		if (i.method === 'credit' && !i.orderId) throw new Error('Choose which order the credit pays');
+	}
+	return db.transaction((tx) => parts.map((input) => {
 		if (input.orderId) assertKulangSettled(tx, input.orderId, 'recording a bayad on this order');
 		const s = stampNew(tx);
 		tx.insert(payments).values({
@@ -61,7 +70,7 @@ export function recordPayment(input: PaymentInput): string {
 			method: input.method, reference: input.reference.trim() || null, paid_at: input.paidAt,
 		}).run();
 		return s.id;
-	});
+	}));
 }
 
 /** Corrections are new rows (instructions §4): the original stays for the audit trail. */

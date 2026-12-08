@@ -5,17 +5,16 @@ import { Check, Pencil, Phone, Truck } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Chip, Choices, EmptyState, Field, SectionTitle, Stepper } from '@/ui/bits';
+import { Card, Chip, EmptyState, SectionTitle, Stepper } from '@/ui/bits';
 import { useField } from '@/ui/useField';
-import { usePayQr } from '@/ui/PayQr';
+import { SplitPay, toDrafts, toLines, type PayDraft } from '@/ui/SplitPay';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { useSnack } from '@/ui/snackbar';
-import { changeOrder, collect, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
-import { type Method } from '@/db/repos/payments';
+import { changeOrder, collectMany, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
 import { balanceSnapshot } from '@/sync/service';
-import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
 import { kulangOpen, lineCharge } from '@/domain/ledger';
+import { splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { notify } from '@/platform/dialog';
 import { fieldBalances } from '@/ui/useFieldBalances';
 import { toManilaInput } from '@/domain/dates';
@@ -28,9 +27,7 @@ export default function FieldOrders() {
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
 	const show = useSnack((s) => s.show);
 	const [open, setOpen] = useState<string | null>(null);
-	const [amt, setAmt] = useState('');
-	const [method, setMethod] = useState<Method>('cash');
-	const qr = usePayQr(setMethod);
+	const [drafts, setDrafts] = useState<PayDraft[]>([]);
 	const pm = usePayMethods();
 	const snap = balanceSnapshot();
 
@@ -59,13 +56,22 @@ export default function FieldOrders() {
 	/** Total to collect from this customer: previous balance + all their deliveries on this phone. */
 	const due = (cid: string | null) => prev(cid) + orders.filter((o) => o.customerId === cid).reduce((t, o) => t + o.amount, 0);
 
+	/** What is left on this order after this phone's bayad on it (credit used included). */
+	const remaining = (o: (typeof orders)[number]) => o.amount - pays.filter((p) => p.payment.order_id === o.id).reduce((t, p) => t + p.payment.amount, 0);
+	/** Collect basis (decided 2026-12-08): with credit, the order itself (credit first, the rest another way); else all they owe. */
+	const basis = (o: (typeof orders)[number]) => (creditLeft(o.customerId) ? remaining(o) : Math.max(0, due(o.customerId)));
+	const startCollect = (o: (typeof orders)[number]) => {
+		setOpen(o.id);
+		setDrafts(toDrafts(splitPrefill(basis(o), creditLeft(o.customerId), 'cash')));
+	};
 	const save = (o: (typeof orders)[number]) => {
+		const lines = toLines(drafts);
+		const problem = splitProblem(lines, creditLeft(o.customerId), remaining(o));
+		if (problem) return notify(problem);
 		try {
-			const cents = parsePeso(amt) ?? 0;
-			if (method === 'credit' && cents > creditLeft(o.customerId)) return notify(`Only ${peso(creditLeft(o.customerId))} credit is left`);
-			collect(o.customerId ?? '', o.id, cents, method, '');
-			show(method === 'credit' ? `${peso(cents)} paid from ${o.customer}'s credit` : `Collected ${peso(cents)} from ${o.customer}`);
-			setOpen(null); setAmt('');
+			collectMany(o.customerId ?? '', o.id, lines, '');
+			show(`Saved ${peso(lines.reduce((t, l) => t + l.amount, 0))} from ${o.customer}`);
+			setOpen(null);
 		} catch (e) { notify((e as Error).message); }
 	};
 
@@ -128,11 +134,9 @@ export default function FieldOrders() {
 						</View>
 						{open === o.id ? (
 							<View className="gap-2">
-								<Field label="Amount collected" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" />
-								{/* Pay with credit (decided 2026-12-08): not new money; Main's ledger points it at this order. */}
-								<Choices value={method} onChange={(v: Method) => { if (v === 'credit') { setMethod(v); setAmt(String(Math.min(o.amount, creditLeft(o.customerId)) / 100)); } else qr.pick(v); }}
+								{/* Credit is not new money; Main's ledger points it at this order. */}
+								<SplitPay drafts={drafts} onChange={setDrafts} due={basis(o)}
 									options={creditLeft(o.customerId) ? [...pm.options, { value: 'credit', label: `Credit (${peso(creditLeft(o.customerId))})` }] : pm.options} />
-								{qr.sheet}
 								<View className="flex-row gap-2">
 									<Button className="flex-1" variant="secondary" label="Cancel" onPress={() => setOpen(null)} />
 									<Button className="flex-1" label="Save bayad" onPress={() => save(o)} />
@@ -140,7 +144,7 @@ export default function FieldOrders() {
 							</View>
 						) : (
 							<View className="flex-row gap-2">
-								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 ? 'Fully paid' : 'Collect'} disabled={locked || !o.customerId || d <= 0 || kulangOpen(o.lines, o.origin)} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
+								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 && !(creditLeft(o.customerId) && remaining(o) > 0) ? 'Fully paid' : creditLeft(o.customerId) && remaining(o) > 0 && d <= 0 ? 'Use credit' : 'Collect'} disabled={locked || !o.customerId || (d <= 0 && !(creditLeft(o.customerId) && remaining(o) > 0)) || kulangOpen(o.lines, o.origin)} onPress={() => startCollect(o)} />
 								<Button className="flex-1" variant={done ? 'tertiary' : 'secondary'} icon={done ? Check : Truck} label={done ? 'Delivered' : 'Mark delivered'} disabled={locked || done || kulangOpen(o.lines, o.origin)} onPress={() => { try { markDelivered(o.id); } catch (e) { notify((e as Error).message); } }} />
 							</View>
 						)}
