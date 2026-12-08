@@ -19,7 +19,7 @@ export default function FieldMore() {
 		<Screen title="More">
 			<Button icon={RefreshCw} label="Sync with Main" onPress={() => router.push('/(field)/sync')} />
 			{last ? <Txt variant="caption" className="text-muted">Last sync {toManilaInput(last)}</Txt> : <Txt variant="caption" className="text-warning-ink">Not synced yet</Txt>}
-			<Button variant="secondary" icon={Users} label="Customers" onPress={() => router.push('/(field)/customers')} />
+			<Button variant="secondary" icon={Users} label="Customers" onPress={() => router.push('/(field)/more/customers')} />
 			<SectionTitle>Display</SectionTitle>
 			<FieldDisplaySettings />
 			<SectionTitle>Payment QR codes</SectionTitle>

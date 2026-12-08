@@ -134,3 +134,16 @@ export function changeOrder(orderId: string, served: Record<string, number>): vo
 		}
 	});
 }
+
+/** One customer's orders this phone knows (Main's pre-orders it received, its own walk-ins), with lines. */
+export const customerOrderRowsQuery = (customerId: string) =>
+	db.select({ order: orders, line: order_lines }).from(orders)
+		.leftJoin(order_lines, and(eq(order_lines.order_id, orders.id), isNull(order_lines.deleted_at)))
+		.where(and(eq(orders.customer_id, customerId), isNull(orders.deleted_at)))
+		.orderBy(desc(orders.received_at));
+
+/** Every order + line on this phone (a Field phone holds only a few days), for balances. */
+export const allOrderRowsQuery = () =>
+	db.select({ order: orders, line: order_lines }).from(orders)
+		.leftJoin(order_lines, and(eq(order_lines.order_id, orders.id), isNull(order_lines.deleted_at)))
+		.where(isNull(orders.deleted_at));
