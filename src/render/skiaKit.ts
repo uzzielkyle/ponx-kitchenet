@@ -1,6 +1,6 @@
 import { Asset } from 'expo-asset';
 import { Skia, ClipOp, PaintStyle, StrokeCap, StrokeJoin, TileMode, type SkCanvas, type SkFont, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
-import { MARK_PATHS } from '../theme/brand';
+import { MARK_BOX, MARK_PATHS } from '../theme/brand';
 import { wrapText } from '../domain/text.ts';
 
 const FONT_FILES = {
@@ -73,10 +73,10 @@ export function drawCover(c: SkCanvas, img: SkImage, x: number, y: number, w: nu
 export function drawMark(c: SkCanvas, x: number, y: number, size: number, color: string, alpha = 1) {
 	c.save();
 	c.translate(x, y);
-	c.scale(size / 64, size / 64);
-	for (const p of MARK_PATHS) {
-		const path = Skia.Path.MakeFromSVGString(p.d);
-		if (path) c.drawPath(path, paint(color, { stroke: p.w, alpha }));
+	c.scale(size / MARK_BOX, size / MARK_BOX);
+	for (const d of MARK_PATHS) {
+		const path = Skia.Path.MakeFromSVGString(d);
+		if (path) c.drawPath(path, paint(color, { alpha }));
 	}
 	c.restore();
 }
