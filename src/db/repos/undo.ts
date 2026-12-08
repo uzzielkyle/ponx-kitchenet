@@ -1,45 +1,47 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { db } from '../client';
-import { delivery_events, order_lines, orders, payments } from '../schema';
+import { db, type Tx } from '../client';
+import { corrections, delivery_events, order_lines, orders, payments } from '../schema';
 import { getSetting } from './settings';
-import { nowIso, stampUpdate } from './stamp';
+import { nowIso, stampNew, stampUpdate } from './stamp';
 
 /**
- * Undo for accidental taps (decided 2026-12-08): this phone's own order, its lines and this phone's bayad on it are deleted
- * as if never made. The deletion syncs like any edit. Another phone's rows are never touched (they use corrections).
+ * Undo (decided 2026-12-08): this phone's own rows are deleted as if never made (the deletion syncs like any edit).
+ * Main may also undo a Field phone's row: Main never changes Field rows, so it writes a void correction instead.
  */
+function ownOrVoid(tx: Tx, table: 'orders' | 'payments' | 'delivery_events', origin: string, id: string, del: () => void) {
+	if (origin === getSetting('device_id', tx)) return del();
+	if (getSetting('role', tx) !== 'main') throw new Error('Only the phone that recorded it can undo it');
+	tx.insert(corrections).values({ ...stampNew(tx), target_table: table, target_id: id, kind: 'void', amount: null, into_id: null, effective_at: null, reason: 'Undone on Main' }).run();
+}
+
+/** A sale or order with its lines and the same phone's bayad on it. */
 export function discardOrder(orderId: string): void {
 	db.transaction((tx) => {
-		const me = getSetting('device_id', tx);
 		const o = tx.select().from(orders).where(eq(orders.id, orderId)).get();
 		if (!o || o.deleted_at) return;
-		if (o.origin_device_id !== me) throw new Error('Only the phone that made this order can undo it');
-		const gone = () => ({ deleted_at: nowIso(), ...stampUpdate(tx) });
-		for (const l of tx.select().from(order_lines).where(and(eq(order_lines.order_id, orderId), isNull(order_lines.deleted_at))).all())
-			if (l.origin_device_id === me) tx.update(order_lines).set(gone()).where(eq(order_lines.id, l.id)).run();
-		for (const p of tx.select().from(payments).where(and(eq(payments.order_id, orderId), isNull(payments.deleted_at))).all())
-			if (p.origin_device_id === me) tx.update(payments).set(gone()).where(eq(payments.id, p.id)).run();
-		tx.update(orders).set(gone()).where(eq(orders.id, orderId)).run();
+		const pays = tx.select().from(payments).where(and(eq(payments.order_id, orderId), eq(payments.origin_device_id, o.origin_device_id), isNull(payments.deleted_at))).all();
+		for (const p of pays) ownOrVoid(tx, 'payments', p.origin_device_id, p.id, () => tx.update(payments).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(payments.id, p.id)).run());
+		ownOrVoid(tx, 'orders', o.origin_device_id, orderId, () => {
+			for (const l of tx.select().from(order_lines).where(and(eq(order_lines.order_id, orderId), eq(order_lines.origin_device_id, o.origin_device_id), isNull(order_lines.deleted_at))).all())
+				tx.update(order_lines).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(order_lines.id, l.id)).run();
+			tx.update(orders).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(orders.id, orderId)).run();
+		});
 	});
 }
 
-/** Undo a bayad this phone just saved (all lines of a split). */
+/** Bayad (all lines of a split). */
 export function discardPayments(ids: string[]): void {
 	db.transaction((tx) => {
-		const me = getSetting('device_id', tx);
-		for (const p of tx.select().from(payments).where(and(inArray(payments.id, ids), isNull(payments.deleted_at))).all()) {
-			if (p.origin_device_id !== me) throw new Error('Only the phone that saved this bayad can undo it');
-			tx.update(payments).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(payments.id, p.id)).run();
-		}
+		for (const p of tx.select().from(payments).where(and(inArray(payments.id, ids), isNull(payments.deleted_at))).all())
+			ownOrVoid(tx, 'payments', p.origin_device_id, p.id, () => tx.update(payments).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(payments.id, p.id)).run());
 	});
 }
 
-/** Field: take back this phone's own "delivered" mark (the order is open again). */
+/** A "delivered" mark (the order is open again). */
 export function discardDelivery(eventId: string): void {
 	db.transaction((tx) => {
 		const e = tx.select().from(delivery_events).where(eq(delivery_events.id, eventId)).get();
 		if (!e || e.deleted_at) return;
-		if (e.origin_device_id !== getSetting('device_id', tx)) throw new Error('Only the phone that marked it can undo it');
-		tx.update(delivery_events).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(delivery_events.id, eventId)).run();
+		ownOrVoid(tx, 'delivery_events', e.origin_device_id, eventId, () => tx.update(delivery_events).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(delivery_events.id, eventId)).run());
 	});
 }

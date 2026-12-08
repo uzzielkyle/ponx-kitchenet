@@ -16,8 +16,7 @@ export interface WireRow { t: Table; r: Row }
 
 export interface Hello { device_id: string; role: 'main' | 'field'; main_id: string; last_seq_received_from_you: number }
 export interface Batch { from: string; seq_from: number; seq_to: number; rows: WireRow[] }
-/** `audited`: this Field phone's rows Main accepted in Audit; the Field phone no longer lets them be undone. Absent from older Mains. */
-export interface Slice extends Batch { scope_orders: string[]; balances: Record<string, number>; audited?: string[] }
+export interface Slice extends Batch { scope_orders: string[]; balances: Record<string, number> }
 
 export type Msg =
 	| { type: 'offer'; hello: Hello; batch: Batch }
@@ -73,7 +72,6 @@ export function ownershipError(store: SyncStore, sender: string, w: WireRow): st
 			if (!ok) return 'line for an order the Field phone may not change';
 		}
 		if (t === 'delivery_events' && r.field_id !== sender) return 'delivery mark for another Field phone';
-		if (existing?.audited_at && r.deleted_at && !existing.deleted_at) return 'already accepted in Audit; reject it there instead';
 	} else {
 		if (sender !== store.mainId) return 'not our Main phone';
 		if (!MAIN_SENDS.has(t)) return `unexpected ${t} from Main`;
@@ -93,6 +91,8 @@ export function applyRows(store: SyncStore, sender: string, rows: WireRow[]): { 
 		if (cur && cur.seq >= w.r.seq) continue;
 		const clean = { ...w.r };
 		for (const c of LOCAL_COLUMNS) delete clean[c];
+		// A Field phone edited or undid a row Main had accepted: it goes back to Audit as new (decided 2026-12-08).
+		if (store.role === 'main' && cur?.audited_at) clean.audited_at = null;
 		store.put(w.t, clean as Row);
 		applied++;
 	}
@@ -122,7 +122,7 @@ export function makeOffer(field: SyncStore): Msg {
 	};
 }
 
-export interface AnswerResult { applied: number; rejected: Rejected[]; ack: Msg; balances: Record<string, number>; mainAck: number; audited: string[] }
+export interface AnswerResult { applied: number; rejected: Rejected[]; ack: Msg; balances: Record<string, number>; mainAck: number }
 
 export function handleAnswer(field: SyncStore, msg: Msg): AnswerResult {
 	if (msg.type === 'reject') throw new Error(msg.reason);
@@ -140,7 +140,7 @@ export function handleAnswer(field: SyncStore, msg: Msg): AnswerResult {
 		const c = field.cursor(field.mainId);
 		const next = advance({ ...c, last_seq_acked: Math.max(c.last_seq_acked, msg.ack) }, msg.batch);
 		field.setCursor(field.mainId, next);
-		return { ...res, ack: { type: 'ack', ack: next.last_seq_received }, balances: msg.batch.balances, mainAck: msg.ack, audited: msg.batch.audited ?? [] };
+		return { ...res, ack: { type: 'ack', ack: next.last_seq_received }, balances: msg.batch.balances, mainAck: msg.ack };
 	});
 }
 
@@ -151,7 +151,6 @@ export interface SliceSource {
 	sliceRows(fieldId: string, afterSeq: number): WireRow[];
 	scopeOrders(fieldId: string): string[];
 	balances(fieldId: string): Record<string, number>;
-	audited?(fieldId: string): string[];
 	isRevoked(fieldId: string): boolean;
 	isKnown(fieldId: string): boolean;
 }
@@ -174,7 +173,7 @@ export function handleOffer(main: SyncStore, src: SliceSource, sender: string, m
 			type: 'answer',
 			hello: { device_id: main.selfId, role: 'main', main_id: main.selfId, last_seq_received_from_you: c.last_seq_received },
 			ack: c.last_seq_received,
-			batch: { from: main.selfId, seq_from: after + 1, seq_to: main.maxOwnSeq(), rows, scope_orders: src.scopeOrders(sender), balances: src.balances(sender), audited: src.audited?.(sender) ?? [] },
+			batch: { from: main.selfId, seq_from: after + 1, seq_to: main.maxOwnSeq(), rows, scope_orders: src.scopeOrders(sender), balances: src.balances(sender) },
 		};
 		return { answer, ...res };
 	});

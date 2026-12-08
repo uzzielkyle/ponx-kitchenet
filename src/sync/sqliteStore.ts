@@ -1,6 +1,6 @@
-import { and, eq, getTableColumns, gt, gte, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client';
-import { delivery_events, devices, menus, order_lines, orders, payments, peer_cursors, syncTables } from '../db/schema';
+import { devices, menus, order_lines, orders, payments, peer_cursors, syncTables } from '../db/schema';
 import { getSetting } from '../db/repos/settings';
 import { allCustomersQuery, ledgerOrderRowsQuery, toLedgerInput } from '../db/repos/ledger';
 import { correctionsQuery } from '../db/repos/payments';
@@ -88,15 +88,6 @@ export function sqliteStore(): SyncStore & SliceSource {
 				out[o.customerId] = (L.get(canon(o.customerId))?.balance ?? 0) - counted;
 			}
 			return out;
-		},
-		/** This Field phone's recent rows accepted in Audit (audited_at is Main-local). */
-		audited(fieldId) {
-			const since = sliceMinDate();
-			return [
-				...db.select({ id: orders.id }).from(orders).where(and(eq(orders.origin_device_id, fieldId), isNotNull(orders.audited_at), gte(orders.received_at, since))).all(),
-				...db.select({ id: payments.id }).from(payments).where(and(eq(payments.origin_device_id, fieldId), isNotNull(payments.audited_at), gte(payments.paid_at, since))).all(),
-				...db.select({ id: delivery_events.id }).from(delivery_events).where(and(eq(delivery_events.field_id, fieldId), isNotNull(delivery_events.audited_at), gte(delivery_events.at, since))).all(),
-			].map((r) => r.id);
 		},
 		isKnown: (id) => !!db.select().from(devices).where(eq(devices.id, id)).get(),
 		isRevoked: (id) => !!db.select().from(devices).where(eq(devices.id, id)).get()?.revoked_at,

@@ -107,3 +107,28 @@ export function mergeCustomers(fromId: string, intoId: string): void {
 		}
 	});
 }
+
+/**
+ * Edit a bayad (decided 2026-12-08): amount, method, customer. Its own phone changes it in place; Main fixing a Field
+ * phone's bayad voids it (correction) and records its own corrected bayad for the same order and time.
+ */
+export function editPayment(id: string, v: { amount: number; method: Method; customerName: string }): void {
+	if (!Number.isInteger(v.amount) || v.amount <= 0) throw new Error('Amount must be more than zero');
+	if (!v.customerName.trim()) throw new Error('Enter the customer name');
+	db.transaction((tx) => {
+		const p = tx.select().from(payments).where(eq(payments.id, id)).get();
+		if (!p || p.deleted_at) throw new Error('This bayad is gone');
+		if (v.method === 'credit' && !p.order_id) throw new Error('Credit can only pay an order');
+		const customerId = findOrCreateCustomer(tx, v.customerName);
+		if (p.origin_device_id === getSetting('device_id', tx)) {
+			tx.update(payments).set({ amount: v.amount, method: v.method, customer_id: customerId, ...stampUpdate(tx) }).where(eq(payments.id, id)).run();
+			return;
+		}
+		if (getSetting('role', tx) !== 'main') throw new Error('Only the phone that saved this bayad can edit it');
+		tx.insert(corrections).values({ ...stampNew(tx), target_table: 'payments', target_id: id, kind: 'void', amount: null, into_id: null, effective_at: null, reason: 'Edited on Main' }).run();
+		tx.insert(payments).values({
+			...stampNew(tx), number: formatNumber(getSetting('device_prefix', tx) ?? 'M', takeCounter('next_payment_no', tx)), customer_id: customerId,
+			order_id: p.order_id, amount: v.amount, method: v.method, reference: p.reference, paid_at: p.paid_at,
+		}).run();
+	});
+}

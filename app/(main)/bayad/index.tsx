@@ -15,7 +15,8 @@ import { fieldDevicesQuery } from '@/db/repos/capacity';
 import { getSetting } from '@/db/repos/settings';
 import { groupOrders, orderRowsQuery, setOrderStatus } from '@/db/repos/orders';
 import { deliveryEventsQuery } from '@/db/repos/field';
-import { discardPayments } from '@/db/repos/undo';
+import { discardDelivery, discardOrder, discardPayments } from '@/db/repos/undo';
+import { editPayment } from '@/db/repos/payments';
 import { lineCharge } from '@/domain/ledger';
 import { bentaLedger } from '@/domain/ledger/benta';
 import { BentaLedger, type LedgerItem } from '@/ui/BentaLedger';
@@ -30,6 +31,7 @@ export default function Benta() {
 
 /** One day as a numbered ledger: walk-ins, deliveries, bayad and credit from every phone, with the day's totals. */
 export function BentaBody({ menu, bayadPath, orderPath }: { menu: Menu; bayadPath: '/(main)/bayad/[id]' | '/(main)/menu/bayad/[id]'; orderPath: OrderPath }) {
+	const salePath = bayadPath === '/(main)/bayad/[id]' ? '/(main)/bayad/sale/[id]' as const : '/(main)/menu/sale/[id]' as const;
 	const { payments, corrections, menuOf, ledgers } = useLedger();
 	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const pm = usePayMethods();
@@ -44,7 +46,8 @@ export function BentaBody({ menu, bayadPath, orderPath }: { menu: Menu; bayadPat
 	// Ledger (decided 2026-12-08): every phone's lines for the day; Main undoes its own, Field lines are rejected in Audit.
 	const { data: orderRows } = useLiveQuery(orderRowsQuery(menu.id), [menu.id]);
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
-	const menuOrders = groupOrders(orderRows).filter((o) => o.order.status !== 'cancelled');
+	const voidedOrders = new Set(corrections.filter((c) => c.kind === 'void' && c.target_table === 'orders').map((c) => c.target_id));
+	const menuOrders = groupOrders(orderRows).filter((o) => o.order.status !== 'cancelled' && !voidedOrders.has(o.order.id));
 	const total = (o: (typeof menuOrders)[number]) => o.lines.reduce((t, l) => t + lineCharge(l), 0);
 	const payOf = (oid: string) => all.find((l) => l.orders.has(oid))?.orders.get(oid);
 	const evOf = new Map(events.map((e) => [e.order_id, e]));
@@ -57,27 +60,31 @@ export function BentaBody({ menu, bayadPath, orderPath }: { menu: Menu; bayadPat
 		}),
 		live.map(({ payment: p, customer }) => ({ id: p.id, number: p.number, device: p.origin_device_id, at: p.paid_at, customer: customer ?? '?', amount: p.amount, method: p.method, orderId: p.order_id, toCredit: toCredit(p.id) })),
 	);
-	const fieldLock = (d: string) => `From ${phone(d)}'s phone. Main does not undo it; reject it in Audit instead.`;
+	// Edit or undo until End day (decided 2026-12-08); Field lines too (void correction + Main's own corrected row).
+	const closed = menu.status === 'closed';
+	const lock = closed ? 'Day ended: reopen the day to change it.' : undefined;
+	const payOptions = [...pm.options, { value: 'credit', label: 'Credit' }];
+	const fieldNote = (d: string) => (d === me ? [] : [`From ${phone(d)}'s phone: Main's fix is saved as a correction.`]);
 	const openOrder = (id: string) => ({ label: 'Open order', run: () => router.push({ pathname: orderPath, params: { id, menuId: menu.id } }) });
 	const items: LedgerItem[] = lines.map((l): LedgerItem => {
 		const by = phone(l.device);
 		if (l.kind === 'walkin') {
 			const due = Math.max(0, l.amount - (payOf(l.key)?.paid ?? 0));
 			return { line: l, sub: `${l.walkin.number} · ${by} · ${due ? `utang ${peso(due)}` : 'paid'}`, tone: due ? 'due' : 'ok',
-				details: [`Walk-in sale ${l.walkin.number} by ${by}`, ...l.paidAtSale.map((p) => `Paid ${peso(p.amount)} · ${pm.label(p.method)}`)], lock: fieldLock(l.device), open: openOrder(l.key) };
+				details: [`Walk-in sale ${l.walkin.number} by ${by}`, ...l.paidAtSale.map((p) => `Paid ${peso(p.amount)} · ${pm.label(p.method)}`), ...fieldNote(l.device)], lock,
+				undo: closed ? undefined : { what: `The sale ${l.walkin.number} and its bayad`, run: () => discardOrder(l.key) },
+				edit: closed ? undefined : () => router.push({ pathname: salePath, params: { id: l.key } }) };
 		}
 		if (l.kind === 'delivery') {
 			const due = Math.max(0, l.amount - (payOf(l.delivery.orderId)?.paid ?? 0));
-			const mine = l.device === me;
 			return { line: l, sub: `${l.delivery.number} · delivered by ${by} · ${due ? `not paid ${peso(due)}` : 'paid'}`, tone: due ? 'due' : 'ok',
-				details: [`Pre-order ${l.delivery.number}`], open: openOrder(l.delivery.orderId),
-				undo: mine ? { what: `The delivered mark on ${l.delivery.number} (the order goes back to not delivered)`, run: () => setOrderStatus(l.delivery.orderId, 'open') } : undefined,
-				lock: mine ? undefined : fieldLock(l.device) };
+				details: [`Pre-order ${l.delivery.number}`, ...fieldNote(l.device)], open: openOrder(l.delivery.orderId), lock,
+				undo: closed ? undefined : { what: `The delivered mark on ${l.delivery.number} (the order goes back to not delivered)`, run: () => (l.key === l.delivery.orderId ? setOrderStatus(l.key, 'open') : discardDelivery(l.key)) } };
 		}
-		const mine = l.device === me;
 		return { line: l, sub: `${l.pay.number} · ${pm.label(l.pay.method)} · ${by}${l.pay.toCredit && l.kind === 'bayad' ? ` · ${peso(l.pay.toCredit)} to credit` : ''}`, tone: l.pay.method === 'credit' ? 'muted' : 'ok',
-			details: [l.pay.method === 'credit' ? 'Paid from credit: not new money' : `Bayad ${l.pay.number}`], open: { label: 'Open bayad', run: () => router.push({ pathname: bayadPath, params: { id: l.key } }) },
-			undo: mine ? { what: `Bayad ${l.pay.number} · ${peso(l.amount)}`, run: () => discardPayments([l.key]) } : undefined, lock: mine ? undefined : fieldLock(l.device) };
+			details: [l.pay.method === 'credit' ? 'Paid from credit: not new money' : `Bayad ${l.pay.number}`, ...fieldNote(l.device)], lock, open: { label: 'Open bayad', run: () => router.push({ pathname: bayadPath, params: { id: l.key } }) },
+			undo: closed ? undefined : { what: `Bayad ${l.pay.number} · ${peso(l.amount)}`, run: () => discardPayments([l.key]) },
+			payEdit: closed ? undefined : { initial: { amount: l.amount, method: l.pay.method, customer: l.pay.customer }, options: l.pay.orderId ? payOptions : pm.options, save: (v) => editPayment(l.key, v) } };
 	});
 
 	const counted = pays.filter(({ payment: p }) => !voided.has(p.id) && p.method !== 'credit').map((x) => x.payment); // credit used is not money in

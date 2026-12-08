@@ -9,14 +9,14 @@ import { toChannel, type Host, type SyncTransport } from './transports/types';
 import { connectLan, hostLan } from './transports/lan';
 import { connectNearby, hostNearby, nearbyReady } from './transports/nearby';
 
-export interface BalanceSnapshot { at: string; mainAck: number; balances: Record<string, number>; audited?: string[] }
+export interface BalanceSnapshot { at: string; mainAck: number; balances: Record<string, number> }
 
 export function balanceSnapshot(): BalanceSnapshot {
 	try { return JSON.parse(getSetting('balance_snapshot') ?? '') as BalanceSnapshot; } catch { return { at: '', mainAck: 0, balances: {} }; }
 }
 
 function recordFieldResult(r: SessionResult, via: string) {
-	if (r.balances) setSetting('balance_snapshot', JSON.stringify({ at: new Date().toISOString(), mainAck: r.mainAck ?? 0, balances: r.balances, audited: r.audited ?? [] } satisfies BalanceSnapshot));
+	if (r.balances) setSetting('balance_snapshot', JSON.stringify({ at: new Date().toISOString(), mainAck: r.mainAck ?? 0, balances: r.balances } satisfies BalanceSnapshot));
 	setSetting('last_sync_at', new Date().toISOString());
 	setSetting('last_sync_via', via);
 }
@@ -74,8 +74,8 @@ export async function fieldSyncLan(info: LanInfo): Promise<SessionResult> {
 	return r;
 }
 
-export function recordQrSync(r: { balances: Record<string, number>; mainAck: number; audited?: string[] }) {
-	recordFieldResult({ sent: 0, applied: 0, rejected: [], balances: r.balances, mainAck: r.mainAck, audited: r.audited }, 'QR');
+export function recordQrSync(r: { balances: Record<string, number>; mainAck: number }) {
+	recordFieldResult({ sent: 0, applied: 0, rejected: [], balances: r.balances, mainAck: r.mainAck }, 'QR');
 }
 
 // ---------- Main ----------

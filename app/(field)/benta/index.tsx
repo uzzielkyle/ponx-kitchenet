@@ -15,7 +15,8 @@ import { confirm } from '@/platform/dialog';
 import { discardDelivery, discardOrder, discardPayments } from '@/db/repos/undo';
 import { BentaLedger, type LedgerItem } from '@/ui/BentaLedger';
 import { bentaLedger } from '@/domain/ledger/benta';
-import { fieldBalances } from '@/ui/useFieldBalances';
+import { editPayment } from '@/db/repos/payments';
+import { router } from 'expo-router';
 
 /** Field Benta: this phone's day as a numbered ledger (walk-ins, deliveries, bayad, credit), totals, sold per dish, End shift. */
 export default function FieldBenta() {
@@ -43,7 +44,6 @@ export default function FieldBenta() {
 		mine.set(r.order.id, o);
 	}
 	// Ledger (decided 2026-12-08): numbered lines; undo own lines until Main accepts them in Audit.
-	const audited = new Set(fieldBalances(pays).snap.audited ?? []);
 	const evOf = new Map(events.filter((e) => e.field_id === fieldId).map((e) => [e.order_id, e.id]));
 	const lines = bentaLedger(
 		[...mine].filter(([, o]) => o.walkin).map(([id, o]) => ({ id, number: o.number, device: fieldId, at: o.at, customer: o.who, total: o.total })),
@@ -51,7 +51,9 @@ export default function FieldBenta() {
 		todays.map(({ payment: p, customer }) => ({ id: p.id, number: p.number, device: fieldId, at: p.paid_at, customer: customer ?? '?', amount: p.amount, method: p.method, orderId: p.order_id })),
 	);
 	const payLabel = (m: string) => (m === 'credit' ? 'from credit (not money)' : pm.label(m));
-	const why = (ids: string[]) => (locked ? 'Shift ended: no more changes on this phone.' : ids.some((x) => audited.has(x)) ? 'Main already accepted this in Audit. Ask Mom to fix it there.' : null);
+	// Edit or undo until End shift (decided 2026-12-08); an accepted line goes back to Main's Audit as new.
+	const why = (_ids: string[]) => (locked || today?.status === 'closed' ? 'Shift ended: no more changes on this phone.' : null);
+	const payOptions = [...pm.options, { value: 'credit', label: 'Credit' }];
 	const items: LedgerItem[] = lines.map((l): LedgerItem => {
 		if (l.kind === 'walkin') {
 			const due = l.amount - paidOn(l.key);
@@ -60,6 +62,7 @@ export default function FieldBenta() {
 				line: l, sub: `${l.walkin.number} · ${l.paidAtSale.map((p) => payLabel(p.method)).join(' + ') || 'utang'}${due > 0 && l.paidAtSale.length ? ` · utang ${peso(due)}` : ''}`, tone: due > 0 ? 'due' : 'ok',
 				details: [`Sale ${l.walkin.number}`, ...l.paidAtSale.map((p) => `Paid ${peso(p.amount)} · ${payLabel(p.method)}`), ...(due > 0 ? [`Not collected: ${peso(due)}`] : [])],
 				undo: why(ids) ? undefined : { what: `The sale ${l.walkin.number} and its bayad`, run: () => discardOrder(l.key) }, lock: why(ids) ?? undefined,
+				edit: why(ids) ? undefined : () => router.push({ pathname: '/(field)/benta/sale', params: { id: l.key } }),
 			};
 		}
 		if (l.kind === 'delivery') {
@@ -75,6 +78,7 @@ export default function FieldBenta() {
 			line: l, sub: `${l.pay.number} · ${payLabel(l.pay.method)}${l.kind === 'credit' ? ' · added to credit' : ''}`, tone: l.pay.method === 'credit' ? 'muted' : 'ok',
 			details: [`Bayad ${l.pay.number}`],
 			undo: why([l.key]) ? undefined : { what: `Bayad ${l.pay.number} · ${peso(l.amount)}`, run: () => discardPayments([l.key]) }, lock: why([l.key]) ?? undefined,
+			payEdit: why([l.key]) ? undefined : { initial: { amount: l.amount, method: l.pay.method, customer: l.pay.customer }, options: l.pay.orderId ? payOptions : pm.options, save: (v) => editPayment(l.key, v) },
 		};
 	});
 	const money = todays.filter((p) => p.payment.method !== 'credit'); // credit used is not money collected

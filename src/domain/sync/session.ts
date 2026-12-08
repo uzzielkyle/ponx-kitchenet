@@ -25,7 +25,7 @@ export class Inbox {
 	}
 }
 
-export interface SessionResult { sent: number; applied: number; rejected: Rejected[]; balances?: Record<string, number>; mainAck?: number; audited?: string[] }
+export interface SessionResult { sent: number; applied: number; rejected: Rejected[]; balances?: Record<string, number>; mainAck?: number }
 
 const TIMEOUT = 30_000;
 
@@ -37,7 +37,7 @@ export async function runFieldSession(ch: Channel, store: SyncStore, pairKey: st
 	if (senderOf(reply) !== store.mainId) throw new AuthError('Reply is not from our Main phone');
 	const res = handleAnswer(store, JSON.parse(open(reply, pairKey, encrypt)) as Msg);
 	await ch.send(seal(store.selfId, JSON.stringify(res.ack), pairKey, encrypt));
-	return { sent: offer.type === 'offer' ? offer.batch.rows.length : 0, applied: res.applied, rejected: res.rejected, balances: res.balances, mainAck: res.mainAck, audited: res.audited };
+	return { sent: offer.type === 'offer' ? offer.batch.rows.length : 0, applied: res.applied, rejected: res.rejected, balances: res.balances, mainAck: res.mainAck };
 }
 
 /**
