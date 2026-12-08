@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from '@/ui/useLive';
-import { CheckCircle2, ClipboardList, Images, Lock, Plus, Send, Star, Trash2, Undo2, X } from 'lucide-react-native';
+import { ClipboardList, Images, Lock, Plus, Star, Trash2, X } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -14,7 +14,7 @@ import { notify, confirm } from '@/platform/dialog';
 import { dishesQuery } from '@/db/repos/glossary';
 import {
 	addDishToMenu, deleteMenu, menuItemsQuery, menuOrderCount, menusQuery, removeMenuItem, restoreMenuItem,
-	setItemPrice, toggleHighlight, updateMenu, type MenuRow,
+	setItemPrice, toggleHighlight, type MenuRow,
 } from '@/db/repos/menus';
 import { peso, shortDate } from '@/domain/money';
 import { parsePeso, centavosToInput } from '@/domain/money.parse';
@@ -65,19 +65,7 @@ export default function MenuBuilder() {
 			footer={<Button label="Preview and share" icon={Images} disabled={!items.length}
 				onPress={() => router.push({ pathname: '/(main)/menu/[id]/preview', params: { id } })} />}>
 			{closed ? <Card className="flex-row items-center gap-2 bg-warning-tint border-warning"><Lock size={20} color={c.warning} /><Txt className="flex-1 text-warning-ink">Day ended. Items and prices are locked; bayad still works.</Txt></Card> : null}
-			{/* Posting is explicit (decided 2026-12-08): Mom marks it after posting on Facebook; Undo only before prepared counts. */}
-			{menu.status === 'draft' ? (
-				<Card className="gap-2 bg-warning-tint border-warning">
-					<Txt className="text-warning-ink">Not posted yet. After posting it on Facebook, mark it here.</Txt>
-					<Button icon={Send} label="Mark as posted" onPress={() => updateMenu(menu.id, { status: 'posted' })} />
-				</Card>
-			) : (
-				<Card className="flex-row items-center gap-2 bg-success-tint border-success">
-					<CheckCircle2 size={22} color={c.success} />
-					<Txt className="flex-1 text-success-ink">Posted</Txt>
-					{menu.status === 'posted' ? <Button small variant="tertiary" icon={Undo2} label="Undo" onPress={() => updateMenu(menu.id, { status: 'draft' })} /> : null}
-				</Card>
-			)}
+			<Txt variant="label" className={menu.status === 'draft' ? 'text-warning-ink' : 'text-success-ink'}>{menu.status === 'draft' ? 'Not posted yet · mark it in Preview and share' : '✓ Posted'}</Txt>
 			<Button variant="secondary" icon={ClipboardList} label="Day summary" onPress={() => router.push({ pathname: '/(main)/menu/[id]/day', params: { id } })} />
 
 			<SectionTitle right={<Txt variant="caption" className="text-muted">{items.filter((i) => i.is_highlight).length}/3 highlights</Txt>}>

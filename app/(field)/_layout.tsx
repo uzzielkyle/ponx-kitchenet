@@ -1,5 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Txt } from '@/ui/Txt';
 import { Redirect, Tabs, router } from 'expo-router';
 import { ChevronLeft, HandCoins, Menu, ShoppingBag, Truck } from 'lucide-react-native';
 import { useApp } from '@/state/app';
@@ -15,6 +16,10 @@ export default function FieldLayout() {
 	const insets = useSafeAreaInsets(); // fixed height would otherwise sit under Android's nav buttons
 	const { data: ts } = useLiveQuery(settingQuery('field_text_scale'));
 	const scale = Number(ts[0]?.value ?? '1') || 1;
+	// This phone's name as Main knows it (sync, Audit), on every page (decided 2026-12-08).
+	const { data: lbl } = useLiveQuery(settingQuery('device_label'));
+	const { data: pfx } = useLiveQuery(settingQuery('device_prefix'));
+	const account = [lbl[0]?.value, pfx[0]?.value].filter(Boolean).join(' · ');
 	if (role !== 'field') return <Redirect href="/" />;
 	return (
 		<FieldModeContext.Provider value>
@@ -23,6 +28,7 @@ export default function FieldLayout() {
 			popToTopOnBlur: true, // leaving a tab resets it to its first page
 				headerShown: true, headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,
 				headerTitleStyle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22 },
+				headerRight: () => (account ? <View className="mr-4 px-3 py-1 rounded-full bg-primary-tint" accessibilityLabel={`This phone: ${account}`}><Txt variant="label" className="text-primary">{account}</Txt></View> : null),
 				tabBarActiveTintColor: c.primary, tabBarInactiveTintColor: c.muted,
 				tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, height: 72 + insets.bottom, paddingBottom: 10 + insets.bottom },
 				tabBarLabelStyle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },

@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from '@/ui/useLive';
 import * as Clipboard from 'expo-clipboard';
-import { ChevronDown, ChevronUp, Copy, Share2 } from 'lucide-react-native';
+import { CheckCircle2, ChevronDown, ChevronUp, Copy, Send, Share2, Undo2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -94,6 +94,19 @@ export default function Preview() {
 
 	return (
 		<Screen title="Preview" footer={<Button label={images && images.length > 1 ? `Share menu (${images.length} images)` : 'Share menu'} icon={Share2} onPress={shareAll} disabled={!images} />}>
+			{/* Posting is explicit (decided 2026-12-08): Mom marks it here after posting on Facebook; Undo only before prepared counts. */}
+			{menu.status === 'draft' ? (
+				<Card className="gap-2 bg-warning-tint border-warning">
+					<Txt className="text-warning-ink">Not posted yet. Share it, post it on Facebook, then mark it here.</Txt>
+					<Button icon={Send} label="Mark as posted" onPress={() => updateMenu(menu.id, { status: 'posted' })} />
+				</Card>
+			) : (
+				<Card className="flex-row items-center gap-2 bg-success-tint border-success">
+					<CheckCircle2 size={22} color={c.success} />
+					<Txt className="flex-1 text-success-ink">Posted</Txt>
+					{menu.status === 'posted' ? <Button small variant="tertiary" icon={Undo2} label="Undo" onPress={() => updateMenu(menu.id, { status: 'draft' })} /> : null}
+				</Card>
+			)}
 			{variants.length > 1 ? (
 				<Segmented value={variant.id} onChange={setVariantId} options={variants.map((v) => ({
 					value: v.id, label: `${v.id === 'compact' ? 'Compact' : 'Roomy'} · ${v.pages.length} ${v.pages.length === 1 ? 'post' : 'posts'}`,
@@ -147,7 +160,6 @@ export default function Preview() {
 			))}
 			<SectionTitle right={<Button small variant="tertiary" icon={Copy} label="Copy caption" onPress={() => copy(captions.full)} />}>Caption</SectionTitle>
 			<Card><Txt selectable>{captions.full}</Txt></Card>
-			{menu.status === 'draft' ? <Button variant="secondary" label="Mark as posted" onPress={() => updateMenu(menu.id, { status: 'posted' })} /> : null}
 		</Screen>
 	);
 }

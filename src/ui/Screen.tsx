@@ -18,7 +18,7 @@ export function Screen({ title, children, footer, scroll = true, headerRight }: 
 	return (
 		<SafeAreaView edges={inTabs ? [] : ['bottom']} className="flex-1 bg-bg">
 			<Stack.Screen options={{
-				headerShown: true, title, headerRight,
+				headerShown: true, title, ...(headerRight ? { headerRight } : {}), // else keep the layout's (Field: phone name)
 				headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,
 				headerTitleStyle: { fontFamily: 'PlusJakartaSans_700Bold' },
 			}} />
