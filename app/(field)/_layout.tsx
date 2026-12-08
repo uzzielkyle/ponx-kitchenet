@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, Tabs } from 'expo-router';
 import { CalendarDays, ChartBar, RefreshCw, ShoppingBag, Truck } from 'lucide-react-native';
 import { useApp } from '@/state/app';
@@ -8,6 +9,7 @@ import { FieldModeContext } from '@/ui/role';
 export default function FieldLayout() {
 	const role = useApp((s) => s.role);
 	const c = useColors();
+	const insets = useSafeAreaInsets(); // fixed height would otherwise sit under Android's nav buttons
 	if (role !== 'field') return <Redirect href="/" />;
 	return (
 		<FieldModeContext.Provider value>
@@ -15,7 +17,7 @@ export default function FieldLayout() {
 				headerShown: true, headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,
 				headerTitleStyle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22 },
 				tabBarActiveTintColor: c.primary, tabBarInactiveTintColor: c.muted,
-				tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, height: 72, paddingBottom: 10 },
+				tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, height: 72 + insets.bottom, paddingBottom: 10 + insets.bottom },
 				tabBarLabelStyle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
 			}}>
 				<Tabs.Screen name="sell" options={{ title: 'Sell', tabBarIcon: ({ focused }) => <TabIcon icon={ShoppingBag} focused={focused} /> }} />

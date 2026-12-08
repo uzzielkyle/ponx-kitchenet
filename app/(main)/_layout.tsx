@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, Tabs } from 'expo-router';
 import { AlertTriangle, CalendarDays, ClipboardList, HandCoins, Menu, Wallet } from 'lucide-react-native';
 import { useApp } from '@/state/app';
@@ -7,11 +8,12 @@ import { TabIcon } from '@/ui/TabIcon';
 export default function MainLayout() {
 	const role = useApp((s) => s.role);
 	const c = useColors();
+	const insets = useSafeAreaInsets(); // fixed height would otherwise sit under Android's nav buttons
 	if (role !== 'main') return <Redirect href="/" />;
 	return (
 		<Tabs screenOptions={{
 			headerShown: false, tabBarActiveTintColor: c.primary, tabBarInactiveTintColor: c.muted,
-			tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, height: 64, paddingBottom: 8 },
+			tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, height: 64 + insets.bottom, paddingBottom: 8 + insets.bottom },
 			tabBarLabelStyle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
 		}}>
 			<Tabs.Screen name="menu" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon={CalendarDays} focused={focused} /> }} />
