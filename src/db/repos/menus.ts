@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import { db, type DB, type Tx } from '../client';
-import { categories, dishes, menu_items, menus, orders } from '../schema';
+import { categories, corrections, delivery_events, dishes, menu_items, menus, orders } from '../schema';
 import { activeMenu, menuDeleteBlock, todayManila } from '../../domain/dates.ts';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { MAX_HIGHLIGHTS, type Aspect, type LayoutItem } from '../../domain/layout/index.ts';
@@ -26,7 +26,20 @@ export function assertActive(tx: DB | Tx, menuId: string): void {
 	if (active?.id !== menuId) throw new Error(active ? `Only the active menu (${active.delivery_date}) takes new orders and prepared counts.` : 'No active menu. Make a menu for today or a coming day.');
 }
 
-export const closeMenu = (id: string) => updateMenu(id, { status: 'closed' });
+/** Pre-orders of a menu still neither delivered (by Mom or a Field phone) nor cancelled. Walk-ins are handed over on the spot. */
+export function openPreorders(tx: DB | Tx, menuId: string) {
+	const voided = new Set(tx.select().from(corrections).where(and(eq(corrections.kind, 'void'), eq(corrections.target_table, 'delivery_events'))).all().map((c) => c.target_id));
+	const marked = new Set(tx.select().from(delivery_events).all().filter((e) => !voided.has(e.id)).map((e) => e.order_id));
+	return tx.select().from(orders).where(and(eq(orders.menu_id, menuId), eq(orders.source, 'online'), isNull(orders.deleted_at))).all()
+		.filter((o) => o.status !== 'cancelled' && o.status !== 'delivered' && !marked.has(o.id));
+}
+
+/** End day (decided 2026-12-08): every pre-order must be delivered or cancelled first; unpaid ones are utang. */
+export function closeMenu(id: string): void {
+	const open = openPreorders(db, id);
+	if (open.length) throw new Error(`${open.length} order(s) not delivered or cancelled yet: ${open.map((o) => o.number).join(', ')}.`);
+	updateMenu(id, { status: 'closed' });
+}
 
 /** Reopen after End day: back to "Prepared count set" if counts exist, else "Posted". */
 export function reopenMenu(id: string): void {

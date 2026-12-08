@@ -69,9 +69,8 @@ export default function DaySummary() {
 	const closed = menu.status === 'closed';
 	const label = (d: string) => (d === me ? 'Main (this phone)' : fields.find((f) => f.id === d)?.label ?? 'Field phone');
 	const end = async () => {
-		const warn = s.undelivered.length ? `${s.undelivered.length} order(s) not delivered yet. ` : '';
-		if (await confirm('End day?', `${warn}No new orders or item/price changes after this. Bayad still works, and late Field syncs still land here. You can reopen with your PIN.`, 'End day')) {
-			closeMenu(menu.id); show('Day ended');
+		if (await confirm('End day?', 'No new orders or item/price changes after this. Bayad still works, and late Field syncs still land here. You can reopen with your PIN.', 'End day')) {
+			try { closeMenu(menu.id); show('Day ended'); } catch (e) { notify((e as Error).message); }
 		}
 	};
 	const reopen = () => {
@@ -81,7 +80,7 @@ export default function DaySummary() {
 	const utangTotal = s.utang.reduce((t, u) => t + u.amount, 0);
 
 	return (
-		<Screen title={`Day · ${shortDate(menu.delivery_date)}`} footer={closed ? undefined : <Button label="End day" onPress={end} />}>
+		<Screen title={`Day · ${shortDate(menu.delivery_date)}`} footer={closed ? undefined : <Button label={s.undelivered.length ? `Deliver or cancel ${s.undelivered.length} order(s) first` : 'End day'} disabled={s.undelivered.length > 0} onPress={end} />}>
 			{closed ? (
 				<Card className="gap-2 bg-warning-tint border-warning">
 					<Txt className="text-warning-ink">Day ended. Late Field syncs still update these numbers.</Txt>
