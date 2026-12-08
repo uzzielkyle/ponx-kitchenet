@@ -48,3 +48,11 @@ test('received-at editing round-trips through Manila time', () => {
 	assert.equal(fromManilaInput('2026-12-08 25:00'), null);
 	assert.equal(fromManilaInput('yesterday'), null);
 });
+
+test('weekStart: Monday of the Mon–Sun week', async () => {
+	const { weekStart } = await import('./dates.ts');
+	assert.equal(weekStart('2026-12-08'), '2026-12-07'); // Tue → Mon
+	assert.equal(weekStart('2026-12-07'), '2026-12-07'); // Mon
+	assert.equal(weekStart('2026-12-13'), '2026-12-07'); // Sun stays in the same week
+	assert.equal(weekStart('2027-01-01'), '2026-12-28'); // across the year
+});

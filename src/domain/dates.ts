@@ -26,3 +26,9 @@ export function fromManilaInput(s: string): string | null {
 	const t = Date.parse(`${m[1]}T${m[2]!.padStart(2, '0')}:${m[3]}:00+08:00`);
 	return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
+
+/** Monday of the week containing `iso` (weeks run Mon–Sun). */
+export function weekStart(iso: string): string {
+	const dow = new Date(iso + 'T00:00:00Z').getUTCDay(); // 0 = Sun
+	return addDays(iso, -((dow + 6) % 7));
+}
