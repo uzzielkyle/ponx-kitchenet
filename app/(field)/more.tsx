@@ -6,7 +6,7 @@ import { FieldDisplaySettings } from '@/ui/FieldDisplaySettings';
 import { ResetPhone } from '@/ui/ResetPhone';
 import { getSetting, settingQuery } from '@/db/repos/settings';
 import { router } from 'expo-router';
-import { RefreshCw } from 'lucide-react-native';
+import { RefreshCw, Users } from 'lucide-react-native';
 import { Button } from '@/ui/Button';
 import { useLiveQuery } from '@/ui/useLive';
 import { toManilaInput } from '@/domain/dates';
@@ -19,6 +19,7 @@ export default function FieldMore() {
 		<Screen title="More">
 			<Button icon={RefreshCw} label="Sync with Main" onPress={() => router.push('/(field)/sync')} />
 			{last ? <Txt variant="caption" className="text-muted">Last sync {toManilaInput(last)}</Txt> : <Txt variant="caption" className="text-warning-ink">Not synced yet</Txt>}
+			<Button variant="secondary" icon={Users} label="Customers" onPress={() => router.push('/(field)/customers')} />
 			<SectionTitle>Display</SectionTitle>
 			<FieldDisplaySettings />
 			<SectionTitle>Payment QR codes</SectionTitle>

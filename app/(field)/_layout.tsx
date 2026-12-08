@@ -32,6 +32,8 @@ export default function FieldLayout() {
 				<Tabs.Screen name="benta" options={{ title: 'Benta', tabBarIcon: ({ focused }) => <TabIcon icon={HandCoins} focused={focused} /> }} />
 				<Tabs.Screen name="sync" options={{ title: 'Sync', href: null, // opened from More
 					headerLeft: () => <Pressable onPress={() => router.navigate('/(field)/more')} accessibilityRole="button" accessibilityLabel="Back to More" className="w-14 h-14 items-center justify-center"><ChevronLeft size={28} color={c.text} /></Pressable> }} />
+				<Tabs.Screen name="customers" options={{ title: 'Customers', href: null, // opened from More
+					headerLeft: () => <Pressable onPress={() => router.navigate('/(field)/more')} accessibilityRole="button" accessibilityLabel="Back to More" className="w-14 h-14 items-center justify-center"><ChevronLeft size={28} color={c.text} /></Pressable> }} />
 				<Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: ({ focused }) => <TabIcon icon={Menu} focused={focused} /> }} />
 			</Tabs>
 		</TextScaleContext.Provider>

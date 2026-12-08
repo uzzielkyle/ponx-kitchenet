@@ -78,6 +78,8 @@ export function toLayoutItems(rows: MenuRow[]): LayoutItem[] {
 
 export function createMenu(deliveryDate: string, aspect: Aspect, copyFromId?: string): string {
 	return db.transaction((tx) => {
+		// One menu per delivery date (decided 2026-12-08).
+		if (tx.select().from(menus).where(and(eq(menus.delivery_date, deliveryDate), isNull(menus.deleted_at))).get()) throw new Error(`There is already a menu for ${deliveryDate}. Open that one instead.`);
 		const m = stampNew(tx);
 		tx.insert(menus).values({ ...m, delivery_date: deliveryDate, aspect, status: 'draft', show_price: true }).run();
 		if (copyFromId) {
