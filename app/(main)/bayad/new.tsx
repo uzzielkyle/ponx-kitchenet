@@ -17,7 +17,10 @@ import { fromManilaInput, toManilaInput } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import { notify } from '@/platform/dialog';
 
-export default function NewBayad() {
+/** Where the saved bayad opens: each tab has its own copy, so Back and Done return to where Record bayad was opened. */
+export type BayadDetailPath = '/(main)/bayad/[id]' | '/(main)/orders/bayad/[id]' | '/(main)/more/customers/bayad/[id]';
+
+export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: BayadDetailPath }) {
 	const params = useLocalSearchParams<{ name?: string; orderId?: string; credit?: string }>();
 	const [name, setName] = useState(params.name ?? '');
 	const [amount, setAmount] = useState('');
@@ -40,7 +43,7 @@ export default function NewBayad() {
 		if (!at) return notify('Check the date', 'Use YYYY-MM-DD HH:MM');
 		try {
 			const id = recordPayment({ customerName: name, amount: cents, method, reference, paidAt: at, orderId: orderId || null });
-			router.replace({ pathname: '/(main)/bayad/[id]', params: { id } });
+			router.replace({ pathname: detail, params: { id } });
 		} catch (e) { notify((e as Error).message); }
 	};
 	return (

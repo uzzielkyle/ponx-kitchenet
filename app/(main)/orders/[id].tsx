@@ -85,7 +85,7 @@ export default function OrderEdit() {
 		return (
 			<Screen title={existing.order.number}
 				footer={status !== 'cancelled' && (!pay || pay.status !== 'paid')
-					? <Button label="Record bayad" icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} />
+					? <Button label="Record bayad" icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/orders/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} />
 					: undefined}>
 				<Card className="gap-1">
 					<Txt variant="heading">{existing.customer}</Txt>

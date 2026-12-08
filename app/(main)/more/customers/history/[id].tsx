@@ -45,7 +45,7 @@ export default function CustomerHistory() {
 	const lastOrder = [...input.orders].filter((o) => o.customerId === c.id || l?.orders.has(o.id)).sort((a, b) => b.at.localeCompare(a.at))[0];
 
 	return (
-		<Screen title={c.name} footer={<Button label={balance > 0 ? 'Record bayad' : 'Add credit (advance payment)'} icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: c.name, credit: balance > 0 ? undefined : '1' } })} />}>
+		<Screen title={c.name} footer={<Button label={balance > 0 ? 'Record bayad' : 'Add credit (advance payment)'} icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/more/customers/bayad/new', params: { name: c.name, credit: balance > 0 ? undefined : '1' } })} />}>
 			<Card className="gap-1">
 				<Chip status={customerStatus(balance)} label={balance > 0 ? 'Utang' : balance < 0 ? 'Credit' : 'Paid'} />
 				<Txt variant="display" className={balance > 0 ? 'text-danger-ink' : balance < 0 ? 'text-success-ink' : ''} style={{ fontVariant: ['tabular-nums'] }}>{peso(Math.abs(balance))}</Txt>
