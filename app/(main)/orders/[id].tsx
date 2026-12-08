@@ -17,7 +17,7 @@ import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from '@/ui/snackbar';
 import { useLedger } from '@/ui/useLedger';
 import { orderSlip, shareReceipt } from '@/services/receipts';
-import { canonicalizer, lineCharge } from '@/domain/ledger';
+import { canonicalizer, kulangOpen, lineCharge } from '@/domain/ledger';
 import { OrderKulang } from '@/ui/OrderKulang';
 
 export default function OrderEdit() {
@@ -78,6 +78,8 @@ export default function OrderEdit() {
 	// Fixed once delivered or any bayad is on it (decided 2026-12-08): no update, no cancel.
 	const locked = delivered || (pay?.paid ?? 0) > 0;
 	const person = people.find((p) => p.id === cust);
+	// Kulang must be settled before delivery or a bayad on this order (decided 2026-12-08).
+	const unsettled = !!existing && existing.order.status !== 'cancelled' && kulangOpen(existing.lines, existing.order.origin_device_id, voidedLines);
 
 	if (existing && !editing) {
 		// What is served is what is charged (kulang reduces it), delivered or not.
@@ -85,7 +87,7 @@ export default function OrderEdit() {
 		return (
 			<Screen title={existing.order.number}
 				footer={status !== 'cancelled' && (!pay || pay.status !== 'paid')
-					? <Button label="Record bayad" icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/orders/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} />
+					? <Button label={unsettled ? 'Settle kulang first' : 'Record bayad'} disabled={unsettled} icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/orders/bayad/new', params: { name: existing.customer, orderId: existing.order.id } })} />
 					: undefined}>
 				<Card className="gap-1">
 					<Txt variant="heading">{existing.customer}</Txt>
@@ -115,7 +117,8 @@ export default function OrderEdit() {
 				{delivered ? <Txt variant="caption" className="text-muted">Delivered{status !== 'delivered' ? ' by a Field phone' : ''}.</Txt> : null}
 				{status !== 'cancelled' ? <>
 					<Button variant="secondary" icon={Share2} label="Share order slip" onPress={() => shareReceipt(orderSlip(existing.order.id, existing.customer, ledger)).catch((e: unknown) => notify('Could not share', String(e)))} />
-					{!delivered ? <Button variant="secondary" icon={Check} label="Mark delivered" onPress={() => setOrderStatus(existing.order.id, 'delivered')} /> : null}
+					{!delivered ? <Button variant="secondary" icon={Check} label="Mark delivered" disabled={unsettled} onPress={() => { try { setOrderStatus(existing.order.id, 'delivered'); } catch (e) { notify((e as Error).message); } }} /> : null}
+					{unsettled ? <Txt variant="caption" className="text-warning-ink">This order has kulang. Choose Replace, Reduce or Remove above before delivering or recording bayad.</Txt> : null}
 					{!locked ? <Button variant="secondary" icon={Pencil} label="Update order" onPress={() => setEditing(true)} /> : null}
 					{!locked ? <Button variant="destructive" icon={Ban} label="Cancel order" onPress={cancel} /> : null}
 					{locked ? <Txt variant="caption" className="text-muted">This order is fixed: it is {delivered ? 'delivered' : 'partly paid'}. Use Kulang above or a balance adjustment for changes.</Txt> : null}

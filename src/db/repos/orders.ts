@@ -5,6 +5,7 @@ import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
 import { assertActive, assertOpen } from './menus';
+import { assertKulangSettled } from './kulang';
 import { allocate, type CapItem, type CapLine } from '../../domain/capacity/index.ts';
 
 export type Order = typeof orders.$inferSelect;
@@ -100,6 +101,7 @@ function writeLines(tx: Tx, orderId: string, lines: OrderInput['lines']) {
 
 export function setOrderStatus(id: string, status: Order['status']): void {
 	const o = db.transaction((tx) => {
+		if (status === 'delivered') assertKulangSettled(tx, id, 'marking it delivered');
 		tx.update(orders).set({ status, ...stampUpdate(tx) }).where(eq(orders.id, id)).run();
 		return tx.select().from(orders).where(eq(orders.id, id)).get();
 	});

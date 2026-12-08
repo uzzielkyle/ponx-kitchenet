@@ -4,6 +4,7 @@ import { corrections, customers, delivery_events, dishes, menu_items, menus, ord
 import { stampNew, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
+import { assertKulangSettled } from './kulang';
 import type { Method } from './payments';
 import { addDays, todayManila } from '../../domain/dates.ts';
 import { orderDeltas } from '../../domain/ledger/index.ts';
@@ -87,6 +88,7 @@ export function recordSale(s: SaleInput): { orderId: string; number: string } {
 export function markDelivered(orderId: string): void {
 	db.transaction((tx) => {
 		if (tx.select().from(delivery_events).where(eq(delivery_events.order_id, orderId)).get()) return;
+		assertKulangSettled(tx, orderId, 'marking it delivered (use Change order)');
 		tx.insert(delivery_events).values({ ...stampNew(tx), order_id: orderId, field_id: getSetting('device_id', tx) ?? '', kind: 'delivered', at: new Date().toISOString() }).run();
 	});
 }
@@ -94,6 +96,7 @@ export function markDelivered(orderId: string): void {
 export function collect(customerId: string, orderId: string | null, amount: number, method: Method, reference: string): string {
 	if (!Number.isInteger(amount) || amount <= 0) throw new Error('Enter the amount collected');
 	return db.transaction((tx) => {
+		if (orderId) assertKulangSettled(tx, orderId, 'collecting on this order (use Change order)');
 		const s = stampNew(tx);
 		tx.insert(payments).values({
 			...s, number: formatNumber(getSetting('device_prefix', tx) ?? 'F', takeCounter('next_payment_no', tx)), customer_id: customerId,

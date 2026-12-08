@@ -214,6 +214,7 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 - **More classic layouts**: Classic with photos (square photo per row), Featured dish + list (highlight band on top), Split: photo | list (up to 3 stacked photos left), Photo strip + list (up to 4 photos under the header, every dish still listed), Photo background (a highlighted dish's photo under an 82% wash of the background color).
 - **Post switches** per menu (migration 0008, default on): Show header, Group by category (off = one list, best sellers first), Show category titles. In Preview → Look of this post.
 - **Occasion captions**: a Taglish greeting line per occasion above the caption template (`OCCASION_GREETING`, tested); Everyday has none.
+- **Kulang blocks delivery and order bayad** until settled (`kulangOpen`, tested; repo guard `assertKulangSettled` on Main deliver/bayad and Field deliver/collect). Settled = Replace/Reduce/Remove chosen, or a Field change on the order. Buttons turn off with a note on both phones. Record bayad opened from an order or customer stays in that tab.
 
 ### To do
 9. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.

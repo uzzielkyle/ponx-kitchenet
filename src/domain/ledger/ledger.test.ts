@@ -121,3 +121,14 @@ test('credit: advance bayad is tracked as credit, then as credit used by the lat
 	assert.equal(L.toCredit.get('p1'), 500); // all of it came in before any order
 	assert.equal(L.toCredit.get('p2'), 100); // 200 paid utang, 100 left over
 });
+
+test('kulangOpen: short unresolved own line is open until resolved or a Field change exists', async () => {
+	const { kulangOpen } = await import('./index.ts');
+	const short = { id: 'a', origin_device_id: 'M', qty: 3, filled_qty: 2, resolution: null };
+	assert.equal(kulangOpen([short], 'M'), true);
+	assert.equal(kulangOpen([{ ...short, resolution: 'reduced' }], 'M'), false);
+	const change = { id: 'f', origin_device_id: 'F1', qty: -1, filled_qty: -1, resolution: null };
+	assert.equal(kulangOpen([short, change], 'M'), false);
+	assert.equal(kulangOpen([short, change], 'M', new Set(['f'])), true); // Mom rejected the Field change
+	assert.equal(kulangOpen([{ ...short, filled_qty: 3 }], 'M'), false);
+});

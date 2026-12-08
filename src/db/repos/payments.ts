@@ -4,6 +4,7 @@ import { corrections, customers, pay_methods, payments } from '../schema';
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
+import { assertKulangSettled } from './kulang';
 
 export type Payment = typeof payments.$inferSelect;
 export type Method = string; // pay_methods.code
@@ -51,6 +52,7 @@ export interface PaymentInput { customerName: string; amount: number; method: Me
 export function recordPayment(input: PaymentInput): string {
 	if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error('Amount must be more than zero');
 	return db.transaction((tx) => {
+		if (input.orderId) assertKulangSettled(tx, input.orderId, 'recording a bayad on this order');
 		const s = stampNew(tx);
 		tx.insert(payments).values({
 			...s, number: formatNumber(getSetting('device_prefix', tx) ?? 'M', takeCounter('next_payment_no', tx)),

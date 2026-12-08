@@ -152,3 +152,13 @@ export function orderDeltas(lines: { menuItemId: string; served: number; unitPri
 		return [{ menuItemId, qty, unitPrice }];
 	});
 }
+
+/**
+ * Kulang still open (decided 2026-12-08: blocks Mark delivered and a bayad on the order): Mom's own lines are short
+ * and unresolved, and no Field phone has changed the order by hand (a non-voided line from another device).
+ */
+export function kulangOpen(lines: { id: string; origin_device_id: string; qty: number; filled_qty: number | null; resolution: string | null }[], orderOrigin: string, voided: Set<string> = new Set()): boolean {
+	const own = lines.filter((l) => l.origin_device_id === orderOrigin);
+	const handled = lines.some((l) => l.origin_device_id !== orderOrigin && !voided.has(l.id));
+	return hasKulang(own) && !handled;
+}

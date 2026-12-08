@@ -15,7 +15,7 @@ import { type Method } from '@/db/repos/payments';
 import { balanceSnapshot } from '@/sync/service';
 import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
-import { lineCharge } from '@/domain/ledger';
+import { kulangOpen, lineCharge } from '@/domain/ledger';
 import { notify } from '@/platform/dialog';
 import { toManilaInput } from '@/domain/dates';
 
@@ -35,10 +35,10 @@ export default function FieldOrders() {
 
 	const orders = useMemo(() => {
 		type Item = { name: string; served: number; ordered: number; short: number };
-		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; address: string | null; phone: string | null; items: Map<string, Item>; amount: number }>();
+		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; address: string | null; phone: string | null; items: Map<string, Item>; amount: number; lines: Parameters<typeof kulangOpen>[0]; origin: string }>();
 		for (const r of rows) {
 			if (r.order.menu_id !== today?.id) continue;
-			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', address: r.address, phone: r.phone, items: new Map(), amount: 0 };
+			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', address: r.address, phone: r.phone, items: new Map(), amount: 0, lines: [] as Parameters<typeof kulangOpen>[0], origin: r.order.origin_device_id };
 			if (r.line) {
 				const it = o.items.get(r.line.menu_item_id) ?? { name: r.item ?? '?', served: 0, ordered: 0, short: 0 };
 				it.served += r.line.filled_qty ?? r.line.qty;
@@ -46,6 +46,7 @@ export default function FieldOrders() {
 				if (r.line.origin_device_id === r.order.origin_device_id) { it.ordered += r.line.qty; if (!r.line.resolution && r.line.filled_qty !== null) it.short += Math.max(0, r.line.qty - r.line.filled_qty); }
 				o.items.set(r.line.menu_item_id, it);
 				o.amount += lineCharge(r.line);
+				o.lines.push(r.line);
 			}
 			m.set(r.order.id, o);
 		}
@@ -119,6 +120,7 @@ export default function FieldOrders() {
 							<Button small variant="tertiary" icon={Pencil} label="Change order (kulang, replace, add)" disabled={locked}
 								onPress={() => setEditing({ id: o.id, served: Object.fromEntries([...o.items].map(([k, it]) => [k, it.served])) })} />
 						)}
+						{kulangOpen(o.lines, o.origin) ? <Txt variant="caption" className="text-warning-ink">Kulang: use Change order first, then deliver and collect.</Txt> : null}
 						<View className="flex-row justify-between"><Txt className="text-muted">This order</Txt><Money>{peso(o.amount)}</Money></View>
 						{p !== 0 ? <View className="flex-row justify-between"><Txt className="text-muted">{p > 0 ? 'Previous utang' : 'Credit'}</Txt><Money>{peso(Math.abs(p))}</Money></View> : null}
 						<View className="flex-row justify-between items-center">
@@ -137,8 +139,8 @@ export default function FieldOrders() {
 							</View>
 						) : (
 							<View className="flex-row gap-2">
-								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 ? 'Fully paid' : 'Collect'} disabled={locked || !o.customerId || d <= 0} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
-								<Button className="flex-1" variant={done ? 'tertiary' : 'secondary'} icon={done ? Check : Truck} label={done ? 'Delivered' : 'Mark delivered'} disabled={locked || done} onPress={() => markDelivered(o.id)} />
+								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 ? 'Fully paid' : 'Collect'} disabled={locked || !o.customerId || d <= 0 || kulangOpen(o.lines, o.origin)} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
+								<Button className="flex-1" variant={done ? 'tertiary' : 'secondary'} icon={done ? Check : Truck} label={done ? 'Delivered' : 'Mark delivered'} disabled={locked || done || kulangOpen(o.lines, o.origin)} onPress={() => { try { markDelivered(o.id); } catch (e) { notify((e as Error).message); } }} />
 							</View>
 						)}
 					</Card>
