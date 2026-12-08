@@ -39,3 +39,8 @@ export function menuDeleteBlock(m: { delivery_date: string; status: string }, to
 	if (m.delivery_date === today && (orderCount > 0 || m.status !== 'draft')) return 'Today’s menu is already posted or has orders. End the day instead.';
 	return null;
 }
+
+/** The active menu (decided 2026-12-08): today's if it exists and is not ended, else the next upcoming one. Only it takes new orders and prepared counts. */
+export function activeMenu<M extends { delivery_date: string; status: string }>(menus: M[], today: string): M | undefined {
+	return menus.filter((m) => m.delivery_date >= today && m.status !== 'closed').sort((a, b) => a.delivery_date.localeCompare(b.delivery_date))[0];
+}

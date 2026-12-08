@@ -66,3 +66,12 @@ test('menuDeleteBlock: past never, today only an unposted draft with no orders, 
 	assert.ok(menuDeleteBlock({ delivery_date: t, status: 'draft' }, t, 1));
 	assert.equal(menuDeleteBlock({ delivery_date: '2026-12-09', status: 'capacity_set' }, t, 5), null);
 });
+
+test('activeMenu: today unless ended, else the next upcoming; never past', async () => {
+	const { activeMenu } = await import('./dates.ts');
+	const m = (d: string, status = 'posted') => ({ delivery_date: d, status });
+	const t = '2026-12-08';
+	assert.equal(activeMenu([m('2026-12-07'), m('2026-12-10'), m(t), m('2026-12-09')], t)?.delivery_date, t);
+	assert.equal(activeMenu([m(t, 'closed'), m('2026-12-10'), m('2026-12-09')], t)?.delivery_date, '2026-12-09');
+	assert.equal(activeMenu([m('2026-12-07')], t), undefined);
+});

@@ -35,7 +35,7 @@ export function seedDemo(): void {
 		return { id, items };
 	};
 	const order = (menu: { id: string; items: Map<string, string> }, date: string, time: string, who: string, lines: [string, number][], field: string | null = null) =>
-		createOrder({ menuId: menu.id, customerName: who, receivedAt: at(date, time), note: '', assignedFieldId: field, lines: lines.map(([n, q]) => ({ menuItemId: menu.items.get(n)!, qty: q })) });
+		createOrder({ menuId: menu.id, customerName: who, receivedAt: at(date, time), note: '', assignedFieldId: field, lines: lines.map(([n, q]) => ({ menuItemId: menu.items.get(n)!, qty: q })) }, true);
 	const pay = (who: string, pesos: number, method: 'cash' | 'gcash' | 'maya', date: string, time: string, orderId: string | null = null) =>
 		recordPayment({ customerName: who, amount: pesos * 100, method, reference: method === 'cash' ? '' : `${Math.floor(1e9 + Math.random() * 9e9)}`, paidAt: at(date, time), orderId });
 

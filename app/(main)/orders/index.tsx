@@ -15,7 +15,7 @@ import { customersQuery } from '@/db/repos/customers';
 import { hasKulang, lineCharge } from '@/domain/ledger';
 import { usePickedMenu } from '@/state/menuPick';
 import { peso, shortDate } from '@/domain/money';
-import { toManilaInput } from '@/domain/dates';
+import { activeMenu, todayManila, toManilaInput } from '@/domain/dates';
 
 
 export default function Orders() {
@@ -31,6 +31,8 @@ export default function Orders() {
 	const { data: people } = useLiveQuery(customersQuery());
 	const addr = useMemo(() => new Map(people.map((p) => [p.id, p.address])), [people]);
 	const [showCancelled, setShowCancelled] = useState(false);
+	const active = activeMenu(menus, todayManila());
+	const isActive = !!menu && menu.id === active?.id;
 
 	if (!menu) return <Screen title="Orders"><EmptyState icon={ClipboardList} text="Make a menu first, then take orders against it." action="Go to Menu" onAction={() => router.navigate('/(main)/menu')} /></Screen>;
 	// Short orders first so Mom handles kulang from here.
@@ -39,13 +41,13 @@ export default function Orders() {
 	const cancelled = list.filter((o) => o.order.status === 'cancelled');
 	return (
 		<Screen title="Orders"
-			footer={<Button label={menu.status === 'closed' ? 'Day ended · no new orders' : 'New order'} icon={Plus} disabled={!items.length || menu.status === 'closed'} onPress={() => router.push({ pathname: '/(main)/orders/[id]', params: { id: 'new', menuId } })} />}>
+			footer={<Button label={menu.status === 'closed' ? 'Day ended · no new orders' : !isActive ? `New orders: ${active ? shortDate(active.delivery_date) : 'no active'} menu only` : 'New order'} icon={Plus} disabled={!items.length || !isActive} onPress={() => router.push({ pathname: '/(main)/orders/[id]', params: { id: 'new', menuId } })} />}>
 			<MenuPicker menus={menus} current={menu} />
 			<View className="flex-row items-center justify-between">
 				<Txt variant="heading">{shortDate(menu.delivery_date)} · {open.length} {open.length === 1 ? 'order' : 'orders'}</Txt>
 				{short ? <Chip status="kulang" label={`${short} kulang`} /> : null}
 			</View>
-			<Button variant="secondary" icon={ChefHat} label="Prepared count" onPress={() => router.push({ pathname: '/(main)/orders/cooked', params: { menuId } })} />
+			<Button variant="secondary" icon={ChefHat} label={isActive ? 'Prepared count' : 'Prepared count (active menu only)'} disabled={!isActive} onPress={() => router.push({ pathname: '/(main)/orders/cooked', params: { menuId } })} />
 			{list.length === 0 ? <EmptyState icon={ClipboardList} text="No orders yet. Add one as Messenger orders come in." /> : null}
 			{[...open, ...(showCancelled ? cancelled : [])].map((o, i) => {
 				const total = o.lines.reduce((s, l) => s + lineCharge(l), 0);

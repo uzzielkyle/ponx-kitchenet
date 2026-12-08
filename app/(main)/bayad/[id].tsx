@@ -1,6 +1,7 @@
+import { View } from 'react-native';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ban, Share2, Undo2 } from 'lucide-react-native';
+import { Ban, Check, Share2, Undo2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -32,7 +33,10 @@ export default function PaymentDetail() {
 		if (await confirm('Void this payment?', `${peso(p.amount)} from ${row.customer} will no longer count.`, 'Void')) voidPayment(p.id, reason.trim());
 	};
 	return (
-		<Screen title={p.number} footer={voidRow ? undefined : <Button label="Share receipt" icon={Share2} onPress={share} />}>
+		<Screen title={p.number} footer={<View className="flex-row gap-2">
+			{voidRow ? null : <Button className="flex-1" variant="secondary" label="Share receipt" icon={Share2} onPress={share} />}
+			<Button className="flex-1" label="Done" icon={Check} onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(main)/bayad'))} />
+		</View>}>
 			<Card className="gap-1">
 				<Txt variant="title">{peso(p.amount)}</Txt>
 				<Txt>{row.customer}</Txt>

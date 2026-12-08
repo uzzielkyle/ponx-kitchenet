@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import { db, type DB, type Tx } from '../client';
 import { categories, dishes, menu_items, menus, orders } from '../schema';
-import { menuDeleteBlock, todayManila } from '../../domain/dates.ts';
+import { activeMenu, menuDeleteBlock, todayManila } from '../../domain/dates.ts';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { MAX_HIGHLIGHTS, type Aspect, type LayoutItem } from '../../domain/layout/index.ts';
 
@@ -19,6 +19,12 @@ const assertItemOpen = (tx: DB | Tx, itemId: string) => {
 	const it = tx.select().from(menu_items).where(eq(menu_items.id, itemId)).get();
 	if (it) assertOpen(tx, it.menu_id);
 };
+
+/** Only the active menu takes new orders and prepared counts (today's unless ended, else the next upcoming). */
+export function assertActive(tx: DB | Tx, menuId: string): void {
+	const active = activeMenu(tx.select().from(menus).where(isNull(menus.deleted_at)).all(), todayManila());
+	if (active?.id !== menuId) throw new Error(active ? `Only the active menu (${active.delivery_date}) takes new orders and prepared counts.` : 'No active menu. Make a menu for today or a coming day.');
+}
 
 export const closeMenu = (id: string) => updateMenu(id, { status: 'closed' });
 

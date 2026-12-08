@@ -4,7 +4,7 @@ import { customers, dishes, menu_items, order_lines, orders } from '../schema';
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
-import { assertOpen } from './menus';
+import { assertActive, assertOpen } from './menus';
 import { allocate, type CapItem, type CapLine } from '../../domain/capacity/index.ts';
 
 export type Order = typeof orders.$inferSelect;
@@ -47,10 +47,12 @@ function validate(input: OrderInput) {
 	if (input.lines.some((l) => !Number.isInteger(l.qty) || l.qty < 0)) throw new Error('Quantities must be whole numbers');
 }
 
-export function createOrder(input: OrderInput): string {
+/** `anyMenu`: demo data only (it seeds yesterday's orders); the app takes new orders on the active menu only. */
+export function createOrder(input: OrderInput, anyMenu = false): string {
 	validate(input);
 	const id = db.transaction((tx) => {
 		assertOpen(tx, input.menuId);
+		if (!anyMenu) assertActive(tx, input.menuId);
 		const prefix = getSetting('device_prefix', tx) ?? 'M';
 		const s = stampNew(tx);
 		tx.insert(orders).values({

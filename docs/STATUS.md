@@ -201,6 +201,9 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 - **End day** also turns off New order (Main) and walk-in Sell on Field once the closed menu syncs. Saving an updated order stays on that order; a new order opens its page.
 - Limitation: Main does not relay one Field phone's rows to other Field phones, so another Field phone sees a changed order only as Mom made it.
 - **Deleting menus**: past never; today only while still a draft with no orders; future always (its pre-orders are cancelled with it). Rule `menuDeleteBlock` in `src/domain/dates.ts` (tested), enforced in `deleteMenu`; the builder shows the reason instead of the Delete button.
+- **Active menu** (`activeMenu` in `src/domain/dates.ts`, tested) = today's menu unless ended, else the next upcoming. Only it takes **new orders** and **prepared counts** (repo guard `assertActive`; Orders turns the buttons off for other menus). Demo seeding bypasses it.
+- **Live screens fix**: `src/ui/useLive.ts` replaces drizzle's `useLiveQuery` everywhere (drizzle only re-ran on its FROM table, so joins went stale). Order page/list show served qty and charge (kulang reduce shows the lower price at once).
+- Bayad page has **Done** (back to where it was recorded) next to Share receipt. **Customers** top: Customers count · Utang ₱ · Credit ₱.
 
 ### To do
 9. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
