@@ -20,3 +20,26 @@ export function splitProblem(lines: SplitLine[], creditLeft: number, due: number
 	if (credit && due !== null && credit > due) return 'Credit can only cover what is due';
 	return null;
 }
+
+/**
+ * One bayad for several picked orders (decided 2026-12-08): the money lines fill the orders in the order given
+ * (oldest first), credit before other methods; anything beyond the total stays on the last order (the ledger
+ * turns it into credit). Returns one part per order and method.
+ */
+export function splitAcrossOrders(lines: SplitLine[], orders: { id: string; due: number }[]): (SplitLine & { orderId: string })[] {
+	if (!orders.length) return [];
+	const pool = [...lines].filter((l) => l.amount > 0).sort((a, b) => Number(b.method === 'credit') - Number(a.method === 'credit')).map((l) => ({ ...l }));
+	const out: (SplitLine & { orderId: string })[] = [];
+	orders.forEach((o, i) => {
+		let need = i === orders.length - 1 ? Infinity : o.due;
+		for (const l of pool) {
+			if (need <= 0) break;
+			const take = Math.min(l.amount, need);
+			if (take <= 0) continue;
+			const same = out.find((x) => x.orderId === o.id && x.method === l.method);
+			if (same) same.amount += take; else out.push({ orderId: o.id, method: l.method, amount: take });
+			l.amount -= take; need -= take;
+		}
+	});
+	return out;
+}

@@ -18,3 +18,6 @@ export function orderKulangOpen(tx: DB | Tx, orderId: string): boolean {
 export function assertKulangSettled(tx: DB | Tx, orderId: string, what: string): void {
 	if (orderKulangOpen(tx, orderId)) throw new Error(`Settle the kulang first (Replace, Reduce or Remove) before ${what}.`);
 }
+
+/** For screens: does this order still have kulang to settle? */
+export const hasOpenKulang = (orderId: string) => orderKulangOpen(db, orderId);
