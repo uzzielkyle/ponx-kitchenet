@@ -5,11 +5,12 @@ import { mergeCustomers, methodLabel, payMethodsQuery } from './payments';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { getSetting } from './settings';
 import { findOrCreateCustomer } from './customers';
+import { orderLinesWithNames } from './orders';
 import { peso } from '../../domain/money.ts';
 
 export type AuditTable = 'orders' | 'payments' | 'delivery_events';
 /** One thing a Field phone did that Mom accepts (counts) or rejects (void correction). `dupe`: another Field phone did the same order. */
-export interface AuditItem { table: AuditTable; id: string; label: string; dupe: string | null }
+export interface AuditItem { table: AuditTable; id: string; label: string; food: string; dupe: string | null }
 
 export interface ShiftSummary {
 	items: { menuItemId: string; name: string; sold: number }[];
@@ -47,6 +48,8 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 		const by = rows.filter((r) => r.order && r.order === orderId && r.by !== fieldId && labels.has(r.by) && r.by !== me).map((r) => labels.get(r.by)!);
 		return by.length ? [...new Set(by)].join(', ') : null;
 	};
+	// The food of the order each item is about (bayad with no order: old utang, no food).
+	const food = (orderId: string | null) => (orderId ? orderLinesWithNames(orderId).map((l) => `${l.line.filled_qty ?? l.line.qty} × ${l.name}`).join(', ') : '');
 	const total = (orderId: string) => lines.filter((l) => l.order_id === orderId).reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0);
 	const soldBy = new Map<string, number>();
 	for (const l of lines) soldBy.set(l.menu_item_id, (soldBy.get(l.menu_item_id) ?? 0) + (l.filled_qty ?? l.qty));
@@ -60,14 +63,15 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 		byMethod,
 		collected: pays.reduce((t, p) => t + p.amount, 0),
 		pending: [
-			...walkins.map((o): AuditItem => ({ table: 'orders', id: o.id, label: `Sale ${o.number} · ${names.get(o.customer_id ?? '') ?? 'Walk-in'} · ${peso(total(o.id))}`, dupe: null })),
+			...walkins.map((o): AuditItem => ({ table: 'orders', id: o.id, label: `Sale ${o.number} · ${names.get(o.customer_id ?? '') ?? 'Walk-in'} · ${peso(total(o.id))}`, food: food(o.id), dupe: null })),
 			...pays.map((p): AuditItem => ({
 				table: 'payments', id: p.id, label: `Bayad ${p.number} · ${names.get(p.customer_id) ?? '?'} · ${peso(p.amount)} ${method(p.method)}${p.order_id ? ` for ${orderNo.get(p.order_id)?.number ?? '?'}` : ''}`,
+				food: food(p.order_id),
 				dupe: other(allPays.map((x) => ({ order: x.order_id, by: x.origin_device_id })), p.order_id),
 			})),
 			...events.map((e): AuditItem => {
 				const o = orderNo.get(e.order_id);
-				return { table: 'delivery_events', id: e.id, label: `Delivered ${o?.number ?? '?'} · ${names.get(o?.customer ?? '') ?? '?'}`, dupe: other(allEvents.map((x) => ({ order: x.order_id, by: x.field_id })), e.order_id) };
+				return { table: 'delivery_events', id: e.id, label: `Delivered ${o?.number ?? '?'} · ${names.get(o?.customer ?? '') ?? '?'}`, food: food(e.order_id), dupe: other(allEvents.map((x) => ({ order: x.order_id, by: x.field_id })), e.order_id) };
 			}),
 		],
 	};

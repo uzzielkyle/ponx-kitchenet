@@ -46,7 +46,7 @@ export default function FieldSync() {
 			if (j.t !== 'kn-lan' || !j.ip || !j.port || !j.token) throw new Error();
 			// A typed address wins over the code's (emulators reach the host at 10.0.2.2).
 			const [ip, port] = manual.trim().split(':');
-			void lan({ ip: ip || j.ip, port: Number(port) || j.port, token: j.token });
+			void lan({ ip: ip || j.ip, ips: ip ? [] : j.ips, port: Number(port) || j.port, token: j.token });
 		} catch { setProgress('That is not the LAN code from the Main phone’s Sync screen.'); }
 	};
 	const manualLan = () => {

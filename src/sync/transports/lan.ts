@@ -1,5 +1,6 @@
 import TcpSocket from 'react-native-tcp-socket';
 import { getIpAddressAsync } from 'expo-network';
+import { getIpv4AddressesAsync } from '../../../modules/net-addresses';
 import { FrameReader, frame } from '../../domain/sync/codec.ts';
 import type { Host, SyncTransport } from './types';
 
@@ -36,7 +37,7 @@ function wrap(sock: Sock, skipFirst: ((b: Uint8Array) => boolean) | null): SyncT
  * Main: TCP server on the phone's hotspot/Wi-Fi address. The Field phone must send the session token
  * (from the QR) as its first frame; anything else is dropped before the sync protocol even starts.
  */
-export async function hostLan(token: string, onConnection: (t: SyncTransport) => void): Promise<Host & { ip: string; port: number }> {
+export async function hostLan(token: string, onConnection: (t: SyncTransport) => void): Promise<Host & { ip: string; ips: string[]; port: number }> {
 	const server = TcpSocket.createServer((sock) => {
 		const t = wrap(sock as unknown as Sock, (first) => new TextDecoder().decode(first) === token);
 		onConnection(t);
@@ -45,14 +46,16 @@ export async function hostLan(token: string, onConnection: (t: SyncTransport) =>
 		server.once('error', reject);
 		server.listen({ port: LAN_PORT, host: '0.0.0.0' }, () => resolve());
 	});
-	const ip = await getIpAddressAsync().catch(() => '0.0.0.0');
-	return { ip, port: LAN_PORT, stop: () => server.close() };
+	// All addresses, hotspot first: the active network (expo-network) is mobile data while the phone is a hotspot.
+	const ips = await getIpv4AddressesAsync().catch(() => [] as string[]);
+	const ip = ips[0] ?? (await getIpAddressAsync().catch(() => '0.0.0.0'));
+	return { ip, ips, port: LAN_PORT, stop: () => server.close() };
 }
 
 /** Field: connect to Main's address from its QR (or typed in, e.g. 10.0.2.2:47800 on an emulator). */
 export function connectLan(host: string, port: number, token: string): Promise<SyncTransport> {
 	return new Promise((resolve, reject) => {
-		const sock = TcpSocket.createConnection({ host, port, connectTimeout: 8000 } as never, () => {
+		const sock = TcpSocket.createConnection({ host, port, connectTimeout: 4000 } as never, () => {
 			const t = wrap(sock, null);
 			t.send(new TextEncoder().encode(token)).then(() => resolve(t), reject);
 		});

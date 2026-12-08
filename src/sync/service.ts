@@ -28,7 +28,8 @@ async function fieldSession(t: SyncTransport, encrypt: boolean): Promise<Session
 	try { return await runFieldSession(ch, sqliteStore(), key, encrypt); } finally { ch.close(); }
 }
 
-export interface LanInfo { ip: string; port: number; token: string }
+/** `ips`: every address of the Main phone (hotspot first); `ip` alone in codes from older versions. */
+export interface LanInfo { ip: string; ips?: string[]; port: number; token: string }
 
 /** Field: Nearby first, then the last LAN address. Throws with a reason so the UI can offer QR. */
 export async function fieldSyncAuto(log: (s: string) => void): Promise<SessionResult & { via: string }> {
@@ -57,10 +58,18 @@ export async function fieldSyncAuto(log: (s: string) => void): Promise<SessionRe
 	throw new Error(why.join('\n'));
 }
 
+/** Tries each of Main's addresses until one connects; remembers the one that worked first. */
 export async function fieldSyncLan(info: LanInfo): Promise<SessionResult> {
-	const t = await connectLan(info.ip, info.port, info.token);
+	const tries = [...new Set([info.ip, ...(info.ips ?? [])])];
+	let t: SyncTransport | null = null;
+	let ip = info.ip;
+	const errors: string[] = [];
+	for (const a of tries) {
+		try { t = await connectLan(a, info.port, info.token); ip = a; break; } catch (e) { errors.push(`${a}: ${(e as Error).message}`); }
+	}
+	if (!t) throw new Error(`Could not reach the Main phone (${errors.join('; ')})`);
 	const r = await fieldSession(t, true);
-	setSetting('lan_last', JSON.stringify(info));
+	setSetting('lan_last', JSON.stringify({ ...info, ip, ips: [ip, ...tries.filter((a) => a !== ip)] }));
 	recordFieldResult(r, 'LAN');
 	return r;
 }
