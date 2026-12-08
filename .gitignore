@@ -44,3 +44,6 @@ example
 
 # generated drizzle snapshots stay; coverage does not
 coverage/
+
+# Release signing key and its passwords: never commit (back up off this laptop instead)
+/credentials/
