@@ -1,5 +1,5 @@
 import { ImageFormat, type SkCanvas, type SkImage, type SkFont } from '@shopify/react-native-skia';
-import { canvasHeight, CANVAS, type Aspect, type Page, type Tile } from '../domain/layout/index.ts';
+import { canvasHeight, CANVAS, isClassic, type Aspect, type Page, type Tile } from '../domain/layout/index.ts';
 import type { Pattern, ThemeId } from '../domain/theme/index.ts';
 import { collageThemes, solidLooks, type CollageTheme } from '../theme/tokens';
 import { peso } from '../domain/money.ts';
@@ -53,14 +53,14 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 		for (const sec of page.sections) {
 			const h = sec.heading;
 			const by = h.y + h.h * 0.72;
-			if (page.style === 'classic') {
+			if (isClassic(page.style)) {
 				const cap = sec.title.toUpperCase();
 				const hf = fit(tf[700], cap, 22, 16, h.w * 0.8);
 				c.drawText(cap, h.x + (h.w - width(hf, cap)) / 2, by, paint(T.accent), hf);
 			} else c.drawText(sec.title, h.x, by, paint(T.ink), fit(tf.serif, sec.title, 36, 24, h.w * 0.7)); // no rule after it (too many lines)
 			for (const t of sec.tiles) {
 				const img = imgs.get(t.item.id) ?? null;
-				if (page.style === 'classic') drawClassicRow(x, t);
+				if (isClassic(page.style)) drawClassicRow(x, t, img);
 				else if (t.size === 'row') drawRow(x, t, img);
 				else if (t.size === 'overlay') drawOverlay(x, t, img, false);
 				else drawTile(x, t, img);
@@ -79,7 +79,7 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 }
 
 function drawHeader(x0: Ctx, page: Page, logo: SkImage | null) {
-	if (page.style === 'classic') return drawClassicHeader(x0, page, logo);
+	if (isClassic(page.style)) return drawClassicHeader(x0, page, logo);
 	const { c, T, tf, info } = x0;
 	const hd = page.header;
 	let x = hd.x;
@@ -143,11 +143,18 @@ function drawClassicHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | 
 	}
 }
 
-/** Classic menu line: serif name ······ square price tag (no photo). */
-function drawClassicRow(x: Ctx, t: Tile) {
+/** Classic menu line: [square photo] serif name ······ square price tag. */
+function drawClassicRow(x: Ctx, t: Tile, img: SkImage | null) {
 	const { c, T, tf, info } = x;
-	const { rect } = t;
-	const size = Math.max(22, Math.min(40, rect.h * 0.5));
+	const { photo } = t;
+	let { rect } = t;
+	if (photo) {
+		if (img) drawCover(c, img, photo.x, photo.y, photo.w, photo.h, 0);
+		else c.drawRect({ x: photo.x, y: photo.y, width: photo.w, height: photo.h }, paint(T.tint));
+		const left = photo.x + photo.w + 20;
+		rect = { ...rect, x: left, w: rect.x + rect.w - left };
+	}
+	const size = Math.max(22, Math.min(40, rect.h * (photo ? 0.3 : 0.5)));
 	const nf = font(tf.serif, size);
 	const base = rect.y + rect.h / 2 + size * 0.3;
 	const bs = size * 0.72;

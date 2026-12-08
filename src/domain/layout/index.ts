@@ -17,11 +17,14 @@ export type Aspect = '1:1' | '3:4';
 export type Tier = 'main' | 'side';
 export type VariantId = 'compact' | 'roomy';
 /** Collage layouts (decided 2026-12-08). */
-export const LAYOUT_STYLES = ['classic', 'hero', 'grid', 'bento', 'magazine', 'board', 'mixed', 'text'] as const;
+export const LAYOUT_STYLES = ['classic', 'classicPhoto', 'hero', 'grid', 'bento', 'magazine', 'board', 'mixed', 'text'] as const;
 export type LayoutStyle = (typeof LAYOUT_STYLES)[number];
 export const LAYOUT_NAMES: Record<LayoutStyle, string> = {
-	classic: 'Classic menu', hero: 'Hero + grid', grid: 'Even grid', bento: 'Bento', magazine: 'Magazine', board: 'Menu board', mixed: 'Few photos + list', text: 'Text only',
+	classic: 'Classic menu', classicPhoto: 'Classic with photos', hero: 'Hero + grid', grid: 'Even grid', bento: 'Bento', magazine: 'Magazine', board: 'Menu board', mixed: 'Few photos + list', text: 'Text only',
 };
+
+/** Classic layouts share the centred header, gold section names and price-tag rows. */
+export const isClassic = (s?: LayoutStyle) => s === 'classic' || s === 'classicPhoto';
 
 export interface LayoutItem {
 	id: string;
@@ -76,7 +79,7 @@ export function frameFor(aspect: Aspect, style?: LayoutStyle): Frame {
 	const H = canvasHeight(aspect);
 	// FB crops 3:4 to 4:5 in the feed → keep content out of top/bottom 5%.
 	const inset = aspect === '3:4' ? Math.max(margin, Math.round(H * 0.05)) : margin;
-	const headerH = Math.round(H * (style === 'classic' ? 0.21 : 0.13)); // classic: centred title block
+	const headerH = Math.round(H * (isClassic(style) ? 0.21 : 0.13)); // classic: centred title block
 	const footerH = Math.round(H * 0.06);
 	const header = { x: margin, y: inset, w: W - 2 * margin, h: headerH };
 	const footer = { x: margin, y: H - inset - footerH, w: W - 2 * margin, h: footerH };
@@ -213,10 +216,12 @@ const LABELLED: GridOpts = { target: TARGET_TILE, min: MIN_TILE, label: labelHei
 const BOARD_ROWS = [150, 128, 110, 96, 84] as const;
 const TEXT_ROWS = [64, 56, 48, 42, 36] as const;
 const CLASSIC_ROWS = [84, 74, 64, 56, 48, 42] as const;
+const CLASSIC_PHOTO_ROWS = [150, 128, 112, 96, 84] as const;
 
 /** How each style fits a section; which styles show the page-1 photo band. */
 const MODES: Record<LayoutStyle, { fits: (sec: Section, panelW: number) => SectionFit[]; band: 'highlights' | 'photos' | null; shares: readonly number[]; pair: boolean }> = {
 	classic: { fits: (s, w) => rowFits(s, w, CLASSIC_ROWS, false), band: null, shares: [], pair: false },
+	classicPhoto: { fits: (s, w) => rowFits(s, w, CLASSIC_PHOTO_ROWS, true), band: null, shares: [], pair: false },
 	hero: { fits: (s, w) => gridFits(s, w, LABELLED), band: 'highlights', shares: HERO_SHARES, pair: true },
 	grid: { fits: (s, w) => gridFits(s, w, LABELLED), band: null, shares: [], pair: true },
 	bento: { fits: (s, w) => gridFits(s, w, { ...LABELLED, feature: 'bento' }), band: null, shares: [], pair: true },
