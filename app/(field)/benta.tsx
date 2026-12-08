@@ -41,14 +41,15 @@ export default function FieldBenta() {
 		mine.set(r.order.id, o);
 	}
 	const list: Row[] = [
-		...todays.map(({ payment: p, customer }): Row => ({ key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', detail: `${p.number} · ${pm.label(p.method)}` })),
+		...todays.map(({ payment: p, customer }): Row => ({ key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', detail: `${p.number} · ${p.method === 'credit' ? 'from credit, not collected money' : pm.label(p.method)}` })),
 		...[...mine].filter(([id, o]) => o.total > paidOn(id)).map(([id, o]): Row => ({
 			key: id, at: o.at, who: o.who, amount: o.total - paidOn(id), kind: 'utang', detail: `${o.number} · ${o.walkin ? 'sale' : 'delivered'}, not collected`,
 		})),
 	].sort((a, b) => a.at.localeCompare(b.at));
+	const money = todays.filter((p) => p.payment.method !== 'credit'); // credit used is not money collected
 	const byMethod = new Map<string, number>();
-	for (const p of todays) byMethod.set(p.payment.method, (byMethod.get(p.payment.method) ?? 0) + p.payment.amount);
-	const collected = todays.reduce((t, p) => t + p.payment.amount, 0);
+	for (const p of money) byMethod.set(p.payment.method, (byMethod.get(p.payment.method) ?? 0) + p.payment.amount);
+	const collected = money.reduce((t, p) => t + p.payment.amount, 0);
 	const utang = list.filter((r) => r.kind === 'utang').reduce((t, r) => t + r.amount, 0);
 	const end = async () => { if (today && (await confirm('End shift?', 'Sell and Orders lock until the next menu arrives. Sync stays open.', 'End shift'))) endShift(today.id); };
 

@@ -17,6 +17,7 @@ import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
 import { kulangOpen, lineCharge } from '@/domain/ledger';
 import { notify } from '@/platform/dialog';
+import { fieldBalances } from '@/ui/useFieldBalances';
 import { toManilaInput } from '@/domain/dates';
 
 /** Field Orders: Mom's pre-orders to deliver (change at the door, also after delivery) and this phone's walk-in sales. */
@@ -53,19 +54,17 @@ export default function FieldOrders() {
 		return [...m.values()];
 	}, [rows, today]);
 	const delivered = new Set(events.map((e) => e.order_id));
-	/** Previous balance (Main's, at last sync, without these deliveries) − what this phone collected since Main got it. */
-	const prev = (cid: string | null) => {
-		if (!cid) return 0;
-		const since = pays.filter((p) => p.payment.customer_id === cid && p.payment.seq > snap.mainAck).reduce((t, p) => t + p.payment.amount, 0);
-		return (snap.balances[cid] ?? 0) - since;
-	};
+	/** Previous balance (Main's, at last sync, without these deliveries) − money this phone collected since. */
+	const { prev, creditLeft } = fieldBalances(pays);
 	/** Total to collect from this customer: previous balance + all their deliveries on this phone. */
 	const due = (cid: string | null) => prev(cid) + orders.filter((o) => o.customerId === cid).reduce((t, o) => t + o.amount, 0);
 
 	const save = (o: (typeof orders)[number]) => {
 		try {
-			collect(o.customerId ?? '', o.id, parsePeso(amt) ?? 0, method, '');
-			show(`Collected ${peso(parsePeso(amt) ?? 0)} from ${o.customer}`);
+			const cents = parsePeso(amt) ?? 0;
+			if (method === 'credit' && cents > creditLeft(o.customerId)) return notify(`Only ${peso(creditLeft(o.customerId))} credit is left`);
+			collect(o.customerId ?? '', o.id, cents, method, '');
+			show(method === 'credit' ? `${peso(cents)} paid from ${o.customer}'s credit` : `Collected ${peso(cents)} from ${o.customer}`);
 			setOpen(null); setAmt('');
 		} catch (e) { notify((e as Error).message); }
 	};
@@ -130,7 +129,9 @@ export default function FieldOrders() {
 						{open === o.id ? (
 							<View className="gap-2">
 								<Field label="Amount collected" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" />
-								<Choices value={method} onChange={qr.pick} options={pm.options} />
+								{/* Pay with credit (decided 2026-12-08): not new money; Main's ledger points it at this order. */}
+								<Choices value={method} onChange={(v: Method) => { if (v === 'credit') { setMethod(v); setAmt(String(Math.min(o.amount, creditLeft(o.customerId)) / 100)); } else qr.pick(v); }}
+									options={creditLeft(o.customerId) ? [...pm.options, { value: 'credit', label: `Credit (${peso(creditLeft(o.customerId))})` }] : pm.options} />
 								{qr.sheet}
 								<View className="flex-row gap-2">
 									<Button className="flex-1" variant="secondary" label="Cancel" onPress={() => setOpen(null)} />

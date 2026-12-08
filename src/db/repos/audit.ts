@@ -66,14 +66,15 @@ export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 	const soldBy = new Map<string, number>();
 	for (const l of lines) soldBy.set(l.menu_item_id, (soldBy.get(l.menu_item_id) ?? 0) + (l.filled_qty ?? l.qty));
 	const byMethod: Record<string, number> = {};
-	for (const p of pays) byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
+	const money = pays.filter((p) => p.method !== 'credit'); // credit used is not money the Field phone holds
+	for (const p of money) byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
 	const methods = payMethodsQuery().all();
 	const method = (m: string) => methodLabel(m, methods);
 	return {
 		items: items.map((i) => ({ menuItemId: i.id, name: i.name, sold: soldBy.get(i.id) ?? 0 })),
 		salesValue: lines.reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0),
 		byMethod,
-		collected: pays.reduce((t, p) => t + p.amount, 0),
+		collected: money.reduce((t, p) => t + p.amount, 0),
 		pending: [
 			...walkins.map((o): AuditItem => ({ table: 'orders', id: o.id, label: `Sale ${o.number} · ${names.get(o.customer_id ?? '') ?? 'Walk-in'} · ${peso(total(o.id))}`, food: food(o.id), dupe: null })),
 			...pays.map((p): AuditItem => ({

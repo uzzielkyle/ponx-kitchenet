@@ -95,6 +95,7 @@ export function markDelivered(orderId: string): void {
 
 export function collect(customerId: string, orderId: string | null, amount: number, method: Method, reference: string): string {
 	if (!Number.isInteger(amount) || amount <= 0) throw new Error('Enter the amount collected');
+	if (method === 'credit' && !orderId) throw new Error('Credit pays a specific order');
 	return db.transaction((tx) => {
 		if (orderId) assertKulangSettled(tx, orderId, 'collecting on this order (use Change order)');
 		const s = stampNew(tx);
