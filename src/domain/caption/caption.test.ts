@@ -46,3 +46,10 @@ test('captions per page include only that page\'s items', () => {
 	assert.ok(r.pages[1]!.includes('Leche') && !r.pages[1]!.includes('Highlights'));
 	assert.ok(r.full.includes('Leche') && r.full.includes('Adobo'));
 });
+
+test('caption: occasion greeting on top; everyday has none', async () => {
+	const { buildCaption, OCCASION_GREETING } = await import('./index.ts');
+	const base = { deliveryDate: '2026-12-24', business: 'Ponx', items: [] };
+	assert.equal(buildCaption({ ...base, occasion: 'christmas' }).split('\n')[0], OCCASION_GREETING.christmas);
+	assert.equal(buildCaption({ ...base, occasion: 'plain' }), buildCaption(base));
+});

@@ -57,6 +57,13 @@
       "when": 1796711966593,
       "tag": "0007_burly_ser_duncan",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796714709267,
+      "tag": "0008_sloppy_the_order",
+      "breakpoints": true
     }
   ]
 }

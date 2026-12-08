@@ -80,7 +80,7 @@ export function createMenu(deliveryDate: string, aspect: Aspect, copyFromId?: st
 	});
 }
 
-export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date' | 'title' | 'tagline' | 'style' | 'theme' | 'pattern'>>): void {
+export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date' | 'title' | 'tagline' | 'style' | 'theme' | 'pattern' | 'group_by_category' | 'show_section_titles' | 'show_header'>>): void {
 	db.transaction((tx) => tx.update(menus).set({ ...patch, ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
 }
 

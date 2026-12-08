@@ -42,29 +42,36 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	const p = info.pattern;
 	const T: CollageTheme = info.theme === 'plain' && p !== 'none' ? solidLooks[p] : base;
 
+	// Photo background: a highlighted dish's photo, else any dish photo.
+	const all = pages.flatMap((p) => [...p.highlights, ...p.sections.flatMap((s) => s.tiles)]).map((t) => t.item);
+	const pickBg = all.find((i) => i.isHighlight && imgs.get(i.id)) ?? all.find((i) => imgs.get(i.id));
+	const bg = pickBg ? imgs.get(pickBg.id) ?? null : null;
+
 	return pages.map((page) => {
 		const s = surface(W, H);
 		const c = s.getCanvas();
 		const x: Ctx = { c, T, tf, info };
 		c.drawRect({ x: 0, y: 0, width: W, height: H }, paint(T.bg));
+		if (page.style === 'classicPhotoBg' && bg) { // best photo under a deep wash of the background color, so text stays readable
+			drawCover(c, bg, 0, 0, W, H, 0);
+			c.drawRect({ x: 0, y: 0, width: W, height: H }, paint(T.bg, { alpha: 0.82 }));
+		}
 		drawHeader(x, page, logo);
 
 		page.highlights.forEach((t) => drawOverlay(x, t, imgs.get(t.item.id) ?? null, true));
 		for (const sec of page.sections) {
 			const h = sec.heading;
+			if (!h.h || !sec.title) { // titles hidden or not grouped
+				for (const t of sec.tiles) drawTileOf(x, page, t, imgs.get(t.item.id) ?? null);
+				continue;
+			}
 			const by = h.y + h.h * 0.72;
 			if (isClassic(page.style)) {
 				const cap = sec.title.toUpperCase();
 				const hf = fit(tf[700], cap, 22, 16, h.w * 0.8);
 				c.drawText(cap, h.x + (h.w - width(hf, cap)) / 2, by, paint(T.accent), hf);
 			} else c.drawText(sec.title, h.x, by, paint(T.ink), fit(tf.serif, sec.title, 36, 24, h.w * 0.7)); // no rule after it (too many lines)
-			for (const t of sec.tiles) {
-				const img = imgs.get(t.item.id) ?? null;
-				if (isClassic(page.style)) drawClassicRow(x, t, img);
-				else if (t.size === 'row') drawRow(x, t, img);
-				else if (t.size === 'overlay') drawOverlay(x, t, img, false);
-				else drawTile(x, t, img);
-			}
+			for (const t of sec.tiles) drawTileOf(x, page, t, imgs.get(t.item.id) ?? null);
 		}
 
 		const ft = page.footer;
@@ -78,7 +85,16 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	});
 }
 
+/** One dish, drawn the way its layout and tile size say. */
+function drawTileOf(x: Ctx, page: Page, t: Tile, img: SkImage | null) {
+	if (isClassic(page.style)) drawClassicRow(x, t, img);
+	else if (t.size === 'row') drawRow(x, t, img);
+	else if (t.size === 'overlay') drawOverlay(x, t, img, false);
+	else drawTile(x, t, img);
+}
+
 function drawHeader(x0: Ctx, page: Page, logo: SkImage | null) {
+	if (!page.header.h) return; // header switched off
 	if (isClassic(page.style)) return drawClassicHeader(x0, page, logo);
 	const { c, T, tf, info } = x0;
 	const hd = page.header;

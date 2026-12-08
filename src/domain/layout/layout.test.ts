@@ -45,8 +45,8 @@ for (const style of LAYOUT_STYLES) {
     for (const [counts, hl] of [[[1], 0], [[3], 1], [[4, 2], 2], [[6, 4, 3, 2], 3], [[6, 4, 3, 2], 0], [[12, 8, 6, 6], 2], [[20], 1]] as [number[], number][]) {
       test(`${style} ${aspect} ${counts.join('/')} hl=${hl}`, () => {
         const items = menu(counts, hl);
-        // 'mixed' lists every dish below its photo strip, so strip dishes appear twice.
-        for (const v of buildVariants(items, aspect, style)) check(v.pages, aspect, items.length, style === 'mixed');
+        // Photo-strip layouts list every dish below the strip, so strip dishes appear twice.
+        for (const v of buildVariants(items, aspect, style)) check(v.pages, aspect, items.length, style === 'mixed' || style === 'classicSplit' || style === 'classicStrip');
       });
     }
   }
@@ -126,4 +126,15 @@ test('small neighbouring sections share a row in photo grids, not in lists', () 
   assert.ok(hero[1]!.heading.x > hero[0]!.heading.x);
   const list = buildVariant(menu([2, 2], 0), '1:1', 'compact', 'text').pages[0]!.sections;
   assert.ok(list[1]!.heading.y > list[0]!.heading.y, 'stacked');
+});
+
+test('layout switches: no grouping = one untitled list; no titles = no heading room; no header = taller body', () => {
+  const items = menu([6, 4, 3], 0);
+  const flat = buildVariant(items, '1:1', 'compact', 'classic', { group: false, titles: true, header: true }).pages;
+  assert.equal(flat.flatMap((p) => p.sections).length, flat.length);
+  assert.ok(flat.every((p) => p.sections.every((s) => s.title === '' && s.heading.h === 0)));
+  const untitled = buildVariant(items, '1:1', 'compact', 'classic', { group: true, titles: false, header: true }).pages;
+  assert.ok(untitled.flatMap((p) => p.sections).every((s) => s.heading.h === 0));
+  assert.ok(frameFor('1:1', 'classic', false).body.h > frameFor('1:1', 'classic', true).body.h);
+  for (const ps of [flat, untitled]) check(ps, '1:1', items.length);
 });

@@ -51,16 +51,16 @@ export default function Preview() {
 	const autoTheme = menu ? themeForDate(menu.delivery_date) : 'plain';
 	const theme = (menu?.theme ?? autoTheme) as ThemeId;
 	const pattern = asPattern(menu?.pattern ?? s.collage_pattern);
-	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect, style) : []), [rows, menu, style]);
+	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect, style, { group: menu.group_by_category, titles: menu.show_section_titles, header: menu.show_header }) : []), [rows, menu, style]);
 	const variant = variants.find((v) => v.id === variantId) ?? variants[0];
 	const captions = useMemo(() => menu && variant ? buildCaptions({
 		deliveryDate: menu.delivery_date, showPrice: menu.show_price, business: s.business_name ?? "Ponx's KitcheNet",
-		template: getTemplate(),
+		template: getTemplate(), occasion: theme,
 		items: rows.map((r) => ({ id: r.id, name: r.name, price: r.price, categoryName: r.category_name, categoryOrder: r.category_order, isBestSeller: r.is_best_seller, isHighlight: r.is_highlight })),
-	}, variant.pages.map(pageIds)) : null, [menu, variant, rows, s]);
+	}, variant.pages.map(pageIds)) : null, [menu, variant, rows, s, theme]);
 
 	// Results are tagged with what they were drawn from, so stale images never show.
-	const renderKey = JSON.stringify([variant?.id, style, theme, pattern, menu?.aspect, menu?.show_price, brand, rows.map((r) => [r.id, r.price, r.is_highlight, r.photo_path])]);
+	const renderKey = JSON.stringify([variant?.id, style, theme, pattern, menu?.aspect, menu?.show_price, menu?.show_header, menu?.group_by_category, menu?.show_section_titles, brand, rows.map((r) => [r.id, r.price, r.is_highlight, r.photo_path])]);
 	const images = result?.key === renderKey ? result.images ?? null : null;
 	const error = result?.key === renderKey ? result.error ?? null : null;
 
@@ -109,6 +109,9 @@ export default function Preview() {
 				<Segmented value={menu.aspect} onChange={(aspect: Aspect) => updateMenu(menu.id, { aspect })}
 					options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
 				<Toggle label="Show prices" value={menu.show_price} onChange={(show_price) => updateMenu(menu.id, { show_price })} />
+				<Toggle label="Show header (name and title)" value={menu.show_header} onChange={(show_header) => updateMenu(menu.id, { show_header })} />
+				<Toggle label="Group by category" value={menu.group_by_category} onChange={(group_by_category) => updateMenu(menu.id, { group_by_category })} />
+				{menu.group_by_category ? <Toggle label="Show category titles" value={menu.show_section_titles} onChange={(show_section_titles) => updateMenu(menu.id, { show_section_titles })} /> : null}
 				<Txt variant="label">Layout</Txt>
 				<Choices value={style} onChange={(v: LayoutStyle) => updateMenu(menu.id, { style: v })} options={LAYOUT_STYLES.map((v) => ({ value: v, label: LAYOUT_NAMES[v] }))} />
 				<Txt variant="label">Occasion</Txt>

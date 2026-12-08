@@ -59,6 +59,10 @@ export const menus = sqliteTable('menus', {
 	style: text('style'), // LayoutStyle; null = Settings default
 	theme: text('theme'), // ThemeId; null = auto from the delivery date
 	pattern: text('pattern'), // everyday background; null = Settings default
+	// Post layout switches (decided 2026-12-08), on unless turned off.
+	group_by_category: integer('group_by_category', { mode: 'boolean' }).notNull().default(true),
+	show_section_titles: integer('show_section_titles', { mode: 'boolean' }).notNull().default(true),
+	show_header: integer('show_header', { mode: 'boolean' }).notNull().default(true),
 });
 export const menu_items = sqliteTable('menu_items', {
 	...sync,

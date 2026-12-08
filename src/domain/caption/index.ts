@@ -1,4 +1,5 @@
 import { peso, weekday } from '../money.ts';
+import type { ThemeId } from '../theme/index.ts';
 
 export interface CaptionItem {
 	id: string;
@@ -29,7 +30,27 @@ export interface CaptionInput {
 	template?: CaptionTemplate;
 	showPrice?: boolean;
 	business: string;
+	occasion?: ThemeId; // adds a greeting line on top (decided 2026-12-08)
 }
+
+/** Taglish greeting per occasion, above the template's header. Everyday has none. */
+export const OCCASION_GREETING: Record<ThemeId, string> = {
+	plain: '',
+	christmas: '🎄 Maligayang Pasko po! Pang-Noche Buena na, kami na ang bahala 🎁',
+	newyear: '🎆 Happy New Year po! Salubungin ang bagong taon nang busog 🥂',
+	cny: '🧧 Kung Hei Fat Choi po! Swertehin at busugin ang bagong taon 🍊',
+	valentines: "💘 Happy Valentine's po! Share the love, share the ulam 💕",
+	holyweek: '🙏 Ngayong Semana Santa, kami na po ang magluluto para sa pamilya.',
+	summer: '☀️ Summer na po! Pang-salo-salo at pampalamig, ready na 🍹',
+	mothers: "💐 Happy Mother's Day po sa lahat ng nanay! Treat n'yo si Mama 💜",
+	fathers: "👔 Happy Father's Day po! Para kay Papa, ang paborito niyang ulam 🍽️",
+	independence: '🇵🇭 Maligayang Araw ng Kalayaan po! Lutong Pinoy para sa lahat.',
+	school: '🎒 Back to school na po! Baon-ready na ulam para sa mga estudyante ✏️',
+	vacation: '🏖️ Bakasyon mode po! Hindi na kailangang magluto, kami na 🌴',
+	undas: '🕯️ Ngayong Undas, sabay-sabay po tayong mag-alala at magsalo-salo.',
+	birthday: '🎂 May birthday po? Pang-handaan na ulam, kami na ang bahala 🎉',
+	wedding: '💍 Para sa kasalan at salo-salo, handa po kami 🥂',
+};
 
 export function fill(tpl: string, vars: Record<string, string>): string {
 	return tpl.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
@@ -54,7 +75,8 @@ export function buildCaption(input: CaptionInput): string {
 		const l = fill(tpl.item, { name: i.name, star: i.isBestSeller ? ' ★' : '', price: peso(i.price) });
 		return showPrice ? l : l.replace(/\s*[–-]\s*₱[\d,.]+/, '');
 	};
-	const out = [fill(tpl.header, vars), ''];
+	const greeting = input.occasion ? OCCASION_GREETING[input.occasion] : '';
+	const out = [...(greeting ? [greeting] : []), fill(tpl.header, vars), ''];
 	const highlights = input.items.filter((i) => i.isHighlight);
 	if (highlights.length) out.push(`⭐ Highlights: ${highlights.map((i) => i.name).join(', ')}`, '');
 	let cat = '';
