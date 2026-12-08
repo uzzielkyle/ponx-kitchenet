@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useLiveQuery } from '@/ui/useLive';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Choices } from '@/ui/bits';
+import { MonthPicker } from '@/ui/MonthPicker';
 import { notify } from '@/platform/dialog';
 import { createMenu, menusQuery } from '@/db/repos/menus';
 import { getSetting } from '@/db/repos/settings';
@@ -29,11 +28,9 @@ export default function NewMenu() {
 	return (
 		<Screen title="New menu" footer={existing ? <Button variant="secondary" label={`Open the ${shortDate(date)} menu`} onPress={() => router.replace({ pathname: '/(main)/menu/[id]', params: { id: existing.id } })} /> : <Button label="Create menu" onPress={create} />}>
 			<Txt variant="label">Delivery date</Txt>
-			<View className="flex-row items-center gap-3">
-				<Button variant="secondary" icon={ChevronLeft} label="" a11y="Previous day" onPress={() => setDate(addDays(date, -1))} />
-				<Txt variant="title" className="flex-1 text-center">{shortDate(date)}</Txt>
-				<Button variant="secondary" icon={ChevronRight} label="" a11y="Next day" onPress={() => setDate(addDays(date, 1))} />
-			</View>
+			<Txt className="text-muted">{shortDate(date)}</Txt>
+			<MonthPicker value={date} onChange={setDate} min={todayManila()} marked={new Set(menus.map((m) => m.delivery_date))} />
+			<Txt variant="caption" className="text-muted">A dot means that day already has a menu.</Txt>
 			{existing ? <Txt className="text-warning-ink">There is already a menu for this day. Pick another date, or open that menu.</Txt> : null}
 			<Txt variant="label">Start from</Txt>
 			<Choices value={copyFrom} onChange={setCopyFrom}

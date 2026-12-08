@@ -75,3 +75,12 @@ test('activeMenu: today unless ended, else the next upcoming; never past', async
 	assert.equal(activeMenu([m(t, 'closed'), m('2026-12-10'), m('2026-12-09')], t)?.delivery_date, '2026-12-09');
 	assert.equal(activeMenu([m('2026-12-07')], t), undefined);
 });
+
+test('monthGrid: Sunday-first weeks, padded, every day once', async () => {
+	const { monthGrid } = await import('./dates.ts');
+	const dec = monthGrid(2026, 12); // Dec 1 2026 is a Tuesday
+	assert.deepEqual(dec[0]!.slice(0, 3), [null, null, '2026-12-01']);
+	assert.equal(dec.flat().filter(Boolean).length, 31);
+	assert.ok(dec.every((w) => w.length === 7));
+	assert.equal(monthGrid(2028, 2).flat().filter(Boolean).length, 29); // leap year
+});

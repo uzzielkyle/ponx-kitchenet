@@ -44,3 +44,13 @@ export function menuDeleteBlock(m: { delivery_date: string; status: string }, to
 export function activeMenu<M extends { delivery_date: string; status: string }>(menus: M[], today: string): M | undefined {
 	return menus.filter((m) => m.delivery_date >= today && m.status !== 'closed').sort((a, b) => a.delivery_date.localeCompare(b.delivery_date))[0];
 }
+
+/** Calendar month as weeks (Sunday first) of ISO dates; null pads the first and last week. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+	const pad = (n: number) => String(n).padStart(2, '0');
+	const first = new Date(Date.UTC(year, month - 1, 1));
+	const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+	const cells: (string | null)[] = [...Array(first.getUTCDay()).fill(null), ...Array.from({ length: days }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`)];
+	while (cells.length % 7) cells.push(null);
+	return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
