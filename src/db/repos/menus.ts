@@ -76,21 +76,12 @@ export function toLayoutItems(rows: MenuRow[]): LayoutItem[] {
 	}));
 }
 
-export function createMenu(deliveryDate: string, aspect: Aspect, copyFromId?: string): string {
+export function createMenu(deliveryDate: string, aspect: Aspect): string {
 	return db.transaction((tx) => {
 		// One menu per delivery date (decided 2026-12-08).
 		if (tx.select().from(menus).where(and(eq(menus.delivery_date, deliveryDate), isNull(menus.deleted_at))).get()) throw new Error(`There is already a menu for ${deliveryDate}. Open that one instead.`);
 		const m = stampNew(tx);
 		tx.insert(menus).values({ ...m, delivery_date: deliveryDate, aspect, status: 'draft', show_price: true }).run();
-		if (copyFromId) {
-			const src = tx.select().from(menu_items).where(and(eq(menu_items.menu_id, copyFromId), isNull(menu_items.deleted_at))).all();
-			for (const it of src) {
-				tx.insert(menu_items).values({
-					...stampNew(tx), menu_id: m.id, dish_id: it.dish_id, price: it.price,
-					is_highlight: it.is_highlight, capacity: null, sort_order: it.sort_order,
-				}).run();
-			}
-		}
 		return m.id;
 	});
 }
