@@ -47,3 +47,6 @@ coverage/
 
 # Release signing key and its passwords: never commit (back up off this laptop instead)
 /credentials/
+
+# Build output of local native modules
+modules/*/android/build/
