@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from '@/ui/useLive';
 import { Screen } from '@/ui/Screen';
-import { Txt } from '@/ui/Txt';
+import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Choices, Field } from '@/ui/bits';
+import { Card, Field } from '@/ui/bits';
+import { View } from 'react-native';
+import { orderItemsQuery } from '@/db/repos/orders';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { NameField } from '@/ui/NameField';
 import { useLedger } from '@/ui/useLedger';
@@ -16,7 +18,7 @@ import { discardPayments } from '@/db/repos/undo';
 import { splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { normalizeName } from '@/domain/names';
 import { fromManilaInput, toManilaInput } from '@/domain/dates';
-import { peso } from '@/domain/money';
+import { peso, shortDate } from '@/domain/money';
 import { notify } from '@/platform/dialog';
 
 /** Where the saved bayad opens: each tab has its own copy, so Back and Done return to where Record bayad was opened. */
@@ -40,6 +42,11 @@ export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: B
 	const orderDue = (o: (typeof input.orders)[number]) => o.charge - (ledger?.orders.get(o.id)?.paid ?? 0);
 	const open = input.orders.filter((o) => cust && o.customerId === cust.id && !o.cancelled && orderDue(o) > 0);
 	const picked = open.find((o) => o.id === orderId);
+	const { data: itemRows } = useLiveQuery(orderItemsQuery(open.map((o) => o.id)), [open.map((o) => o.id).join()]);
+	const detailOf = (id: string) => {
+		const rows = itemRows.filter((r) => r.orderId === id && r.resolution !== 'removed' && (r.filled ?? r.qty) > 0);
+		return { date: itemRows.find((r) => r.orderId === id)?.date ?? '', items: rows.map((r) => `${r.filled ?? r.qty}× ${r.name}`).join(', ') };
+	};
 	// Credit (decided 2026-12-08): only with an order; it pays in full when it covers the order.
 	const creditLeft = params.credit ? 0 : Math.max(0, -(ledger?.balance ?? 0));
 	const due = picked ? orderDue(picked) : params.credit ? null : Math.max(0, ledger?.balance ?? 0) || null;
@@ -67,8 +74,19 @@ export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: B
 			{open.length && !params.credit ? (
 				<>
 					<Txt variant="label">For which order?</Txt>
-					<Choices value={orderId} onChange={(id: string) => { setOrderId(id); setTyped(null); }}
-						options={[{ value: '', label: 'Oldest first' }, ...open.map((o) => ({ value: o.id, label: `${o.number} · ${peso(orderDue(o))}${o.delivered ? '' : ' · not delivered'}` }))]} />
+					{/* Date and dishes per order (decided 2026-12-08), so Mom knows which utang she is collecting. */}
+					{[{ id: '', title: 'Oldest first', sub: 'Pays the oldest utang first', due: null as number | null }, ...open.map((o) => {
+						const d = detailOf(o.id);
+						return { id: o.id, title: `${d.date ? shortDate(d.date) : ''} · ${o.number}`, sub: `${d.items || 'No dishes'}${o.delivered ? '' : ' · not delivered yet'}`, due: orderDue(o) };
+					})].map((x) => (
+						<Card key={x.id || 'oldest'} onPress={() => { setOrderId(x.id); setTyped(null); }} className={`p-3 gap-1 ${orderId === x.id ? 'border-primary bg-primary-tint' : ''}`}>
+							<View className="flex-row justify-between items-center gap-2">
+								<Txt variant="heading" className="flex-1">{orderId === x.id ? '● ' : '○ '}{x.title}</Txt>
+								{x.due !== null ? <Money className="text-danger-ink">{peso(x.due)}</Money> : null}
+							</View>
+							<Txt variant="caption" className="text-muted">{x.sub}</Txt>
+						</Card>
+					))}
 				</>
 			) : null}
 			{creditLeft && !picked ? <Txt variant="caption" className="text-muted">Pick an order to pay it with their {peso(creditLeft)} credit.</Txt> : null}

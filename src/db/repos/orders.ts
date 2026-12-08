@@ -1,6 +1,6 @@
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db, type Tx } from '../client';
-import { customers, dishes, menu_items, order_lines, orders } from '../schema';
+import { customers, dishes, menu_items, menus, order_lines, orders } from '../schema';
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
@@ -182,3 +182,13 @@ export function orderLinesWithNames(orderId: string) {
 		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
 		.where(and(eq(order_lines.order_id, orderId), isNull(order_lines.deleted_at))).all();
 }
+
+/** Order lines with dish names and menu dates, for picking which order a bayad pays. */
+export const orderItemsQuery = (orderIds: string[]) =>
+	db.select({ orderId: orders.id, date: menus.delivery_date, name: dishes.name, qty: order_lines.qty, filled: order_lines.filled_qty, resolution: order_lines.resolution })
+		.from(orders)
+		.innerJoin(menus, eq(menus.id, orders.menu_id))
+		.innerJoin(order_lines, and(eq(order_lines.order_id, orders.id), isNull(order_lines.deleted_at)))
+		.innerJoin(menu_items, eq(menu_items.id, order_lines.menu_item_id))
+		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
+		.where(inArray(orders.id, orderIds));
