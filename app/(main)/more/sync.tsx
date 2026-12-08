@@ -12,7 +12,7 @@ import { startMainHosting, type LanInfo, type MainEvent } from '@/sync/service';
 import { pairKeyFor, sqliteStore } from '@/sync/sqliteStore';
 import { answerOffer } from '@/domain/sync/session';
 import { QrCollector, QR_MAX_PAGES, newToken, toQrPages } from '@/domain/sync/codec';
-import { toManilaInput } from '@/domain/dates';
+import { clock } from '@/domain/dates';
 
 export default function MainSync() {
 	const c = useColors();
@@ -84,7 +84,7 @@ export default function MainSync() {
 				: <Button variant="tertiary" icon={ScanLine} label="Back to QR codes" onPress={() => { setMode('qr'); setReply(null); setProgress(''); }} />}
 			<SectionTitle>Recent syncs</SectionTitle>
 			{events.length === 0 ? <Txt className="text-muted">None yet.</Txt> : events.map((e, i) => (
-				<Txt key={i} variant="caption" className={e.ok ? 'text-text' : 'text-danger-ink'}>{toManilaInput(e.at).slice(11)} · {e.text}</Txt>
+				<Txt key={i} variant="caption" className={e.ok ? 'text-text' : 'text-danger-ink'}>{clock(e.at)} · {e.text}</Txt>
 			))}
 		</Screen>
 	);

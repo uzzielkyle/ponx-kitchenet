@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { RefreshCw, Users } from 'lucide-react-native';
 import { Button } from '@/ui/Button';
 import { useLiveQuery } from '@/ui/useLive';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 
 /** Field More: this phone's settings (display, payment QR codes) and info. Sync lives on its own tab. */
 export default function FieldMore() {
@@ -18,7 +18,7 @@ export default function FieldMore() {
 	return (
 		<Screen title="More">
 			<Button icon={RefreshCw} label="Sync with Main" onPress={() => router.push('/(field)/sync')} />
-			{last ? <Txt variant="caption" className="text-muted">Last sync {toManilaInput(last)}</Txt> : <Txt variant="caption" className="text-warning-ink">Not synced yet</Txt>}
+			{last ? <Txt variant="caption" className="text-muted">Last sync {when(last)}</Txt> : <Txt variant="caption" className="text-warning-ink">Not synced yet</Txt>}
 			<Button variant="secondary" icon={Users} label="Customers" onPress={() => router.push('/(field)/more/customers')} />
 			<SectionTitle>Display</SectionTitle>
 			<FieldDisplaySettings />

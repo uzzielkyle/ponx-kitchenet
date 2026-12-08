@@ -5,7 +5,7 @@ import { orderLinesWithNames } from '../db/repos/orders';
 import { photoUri } from '../platform/photos';
 import { allSettings } from '../db/repos/settings';
 import { balanceBefore, lineCharge, type CustomerLedger } from '../domain/ledger/index.ts';
-import { toManilaInput } from '../domain/dates.ts';
+import { when } from '../domain/dates.ts';
 import { methodLabel, payMethodsQuery } from '../db/repos/payments';
 import { loadSkia } from '../platform/skia';
 import { shareBytes } from '../platform/share';
@@ -29,7 +29,7 @@ export function orderSlip(orderId: string, customer: string, ledger: CustomerLed
 	const lines = slipLines(orderId);
 	const total = lines.reduce((s, l) => s + l.amount, 0);
 	const prev = balanceBefore(ledger, o.number);
-	return { kind: 'slip', number: o.number, date: toManilaInput(o.received_at), customer, ...shell(), lines, total, previousBalance: prev, payments: [], remaining: prev + total };
+	return { kind: 'slip', number: o.number, date: when(o.received_at), customer, ...shell(), lines, total, previousBalance: prev, payments: [], remaining: prev + total };
 }
 
 /** Acknowledgment Receipt: balance before, this payment, remaining balance or credit. */
@@ -41,7 +41,7 @@ export function paymentReceipt(paymentId: string, customer: string, ledger: Cust
 	const lines = p.order_id ? slipLines(p.order_id) : [];
 	const method = methodLabel(p.method, payMethodsQuery().all());
 	return {
-		kind: 'ack', number: p.number, date: toManilaInput(p.paid_at), customer, ...shell(), lines, total: lines.reduce((s, l) => s + l.amount, 0),
+		kind: 'ack', number: p.number, date: when(p.paid_at), customer, ...shell(), lines, total: lines.reduce((s, l) => s + l.amount, 0),
 		// Credit used is not new money: the balance does not move.
 		...(p.method === 'credit'
 			? { previousBalance: ledger?.balance ?? 0, payments: [{ label: 'Paid from credit', amount: p.amount }], remaining: ledger?.balance ?? 0 }

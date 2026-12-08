@@ -18,7 +18,7 @@ import { customersQuery } from '@/db/repos/customers';
 import { collectMany, customerOrderRowsQuery } from '@/db/repos/field';
 import { lineCharge } from '@/domain/ledger';
 import { peso } from '@/domain/money';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 
 /** Field: one customer — balance as of the last sync minus bayad collected here, their orders on this phone, and that bayad. */
 export default function FieldCustomer() {
@@ -46,7 +46,7 @@ export default function FieldCustomer() {
 					<Txt variant="heading">{bal > 0 ? 'Utang' : bal < 0 ? 'Credit' : 'Paid up'}</Txt>
 					{bal ? <Money className={bal > 0 ? 'text-danger-ink' : 'text-success-ink'}>{peso(Math.abs(bal))}</Money> : null}
 				</View>
-				<Txt variant="caption" className="text-muted">{snap.at ? `Main's balance at last sync ${toManilaInput(snap.at)}, plus sales and deliveries here since, minus bayad collected here.` : 'Sync with Main to see the balance.'}</Txt>
+				<Txt variant="caption" className="text-muted">{snap.at ? `Main's balance at last sync ${when(snap.at)}, plus sales and deliveries here since, minus bayad collected here.` : 'Sync with Main to see the balance.'}</Txt>
 				{p.address ? <Txt className="text-muted">{p.address}</Txt> : null}
 				{p.phone ? <Button small variant="tertiary" icon={Phone} label={`Call ${p.phone}`} onPress={() => Linking.openURL(`tel:${p.phone}`)} /> : null}
 			</Card>
@@ -70,13 +70,13 @@ export default function FieldCustomer() {
 			{orders.length ? orders.map(({ order: o, amount }) => (
 				<Card key={o.id} className="p-3 gap-1">
 					<View className="flex-row justify-between"><Txt variant="label">{o.number} · {o.source === 'walkin' ? 'walk-in' : 'pre-order'}</Txt><Money>{peso(amount)}</Money></View>
-					<Txt variant="caption" className="text-muted">{toManilaInput(o.received_at)}{o.status === 'cancelled' ? ' · cancelled' : o.status === 'delivered' ? ' · delivered' : ''}</Txt>
+					<Txt variant="caption" className="text-muted">{when(o.received_at)}{o.status === 'cancelled' ? ' · cancelled' : o.status === 'delivered' ? ' · delivered' : ''}</Txt>
 				</Card>
 			)) : <Txt className="text-muted">None.</Txt>}
 			<SectionTitle>Bayad collected here</SectionTitle>
 			{mine.length ? mine.map(({ payment: x }) => (
 				<View key={x.id} className="flex-row justify-between">
-					<Txt>{toManilaInput(x.paid_at).slice(5)} · {x.number} · {x.method === 'credit' ? 'from credit' : pm.label(x.method)}</Txt>
+					<Txt>{when(x.paid_at).slice(5)} · {x.number} · {x.method === 'credit' ? 'from credit' : pm.label(x.method)}</Txt>
 					<Money>{peso(x.amount)}</Money>
 				</View>
 			)) : <Txt className="text-muted">None.</Txt>}

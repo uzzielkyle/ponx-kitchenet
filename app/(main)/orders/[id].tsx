@@ -11,7 +11,7 @@ import { menuItemsQuery } from '@/db/repos/menus';
 import { customersQuery } from '@/db/repos/customers';
 import { createOrder, groupOrders, orderRowsQuery, setOrderStatus, updateOrder } from '@/db/repos/orders';
 import { matchNames } from '@/domain/names';
-import { fromManilaInput, toManilaInput } from '@/domain/dates';
+import { fromManilaInput, when } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import { confirm, notify } from '@/platform/dialog';
 import { discardOrder } from '@/db/repos/undo';
@@ -43,14 +43,14 @@ export default function OrderEdit({ bayadNew = '/(main)/orders/bayad/new' }: { b
 		name: name ?? existing?.customer ?? '',
 		qty: qty ?? Object.fromEntries((existing?.lines ?? []).filter((l) => !l.resolution && l.origin_device_id === existing?.order.origin_device_id).map((l) => [l.menu_item_id, l.qty])),
 		note: note ?? existing?.order.note ?? '',
-		received: received ?? toManilaInput(existing?.order.received_at ?? new Date().toISOString()),
+		received: received ?? when(existing?.order.received_at ?? new Date().toISOString()),
 	};
 	const matches = focus ? matchNames(v.name, people).filter((p) => p.name !== v.name) : [];
 	const total = items.reduce((s, i) => s + (v.qty[i.id] ?? 0) * i.price, 0);
 
 	const save = () => {
 		const at = fromManilaInput(v.received);
-		if (!at) return notify('Check the received time', 'Use YYYY-MM-DD HH:MM, e.g. 2026-12-07 19:30');
+		if (!at) return notify('Check the received time', 'Use YYYY-MM-DD h:mm AM/PM, e.g. 2026-12-07 7:30 PM');
 		const input = { menuId, customerName: v.name, receivedAt: at, note: v.note, assignedFieldId: null, lines: items.map((i) => ({ menuItemId: i.id, qty: v.qty[i.id] ?? 0 })) };
 		try {
 			// Land on the saved order (decided 2026-12-08), not back on the list.
@@ -158,8 +158,8 @@ export default function OrderEdit({ bayadNew = '/(main)/orders/bayad/new' }: { b
 			{existing?.lines.some((l) => l.resolution) ? <Txt variant="caption" className="text-muted">Kulang lines already handled are kept as decided.</Txt> : null}
 			<Field label="Note" value={v.note} onChangeText={setNote} placeholder="Optional, e.g. less spicy, gate code" multiline />
 			<View className="flex-row items-end gap-2">
-				<View className="flex-1"><Field label="Received at (first come, first served)" value={v.received} onChangeText={setReceived} hint="YYYY-MM-DD HH:MM" /></View>
-				<Button variant="secondary" icon={Clock} label="Now" onPress={() => setReceived(toManilaInput(new Date().toISOString()))} className="mb-6" />
+				<View className="flex-1"><Field label="Received at (first come, first served)" value={v.received} onChangeText={setReceived} hint="YYYY-MM-DD h:mm AM/PM" /></View>
+				<Button variant="secondary" icon={Clock} label="Now" onPress={() => setReceived(when(new Date().toISOString()))} className="mb-6" />
 			</View>
 		</Screen>
 	);

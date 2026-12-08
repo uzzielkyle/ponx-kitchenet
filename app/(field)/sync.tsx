@@ -12,7 +12,7 @@ import { sqliteStore } from '@/sync/sqliteStore';
 import { getSetting } from '@/db/repos/settings';
 import { acceptAnswer, offerBytes } from '@/domain/sync/session';
 import { QrCollector, QR_MAX_PAGES, newToken, toQrPages } from '@/domain/sync/codec';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 
 type Mode = 'idle' | 'busy' | 'lan-scan' | 'qr-show' | 'qr-scan';
 
@@ -76,7 +76,7 @@ export default function FieldSync() {
 		<Screen title="Sync" footer={mode === 'idle' || mode === 'busy' ? <Button icon={QrCode} label={mode === 'busy' ? 'Syncing…' : 'Sync with QR'} disabled={mode === 'busy'} onPress={startQr} /> : undefined}>
 			<Card className="gap-1">
 				<Txt variant="heading">{pending ? `${pending} change${pending === 1 ? '' : 's'} not yet with Main` : 'Main has everything from this phone'}</Txt>
-				<Txt className="text-muted">Last sync: {lastAt ? `${toManilaInput(lastAt).replace('T', ' ')} via ${getSetting('last_sync_via')}` : 'never'}</Txt>
+				<Txt className="text-muted">Last sync: {lastAt ? `${when(lastAt)} via ${getSetting('last_sync_via')}` : 'never'}</Txt>
 			</Card>
 			<Txt className="text-muted">On the Main phone open More → Sync first. Then tap Sync with QR and show each other the codes.</Txt>
 			{log.map((l, i) => <Txt key={i}>{l}</Txt>)}

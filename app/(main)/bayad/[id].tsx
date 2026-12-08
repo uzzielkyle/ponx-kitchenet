@@ -11,7 +11,7 @@ import { undoCorrection, voidPayment } from '@/db/repos/payments';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { paymentReceipt, shareReceipt } from '@/services/receipts';
 import { peso } from '@/domain/money';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 import { canonicalizer } from '@/domain/ledger';
 import { confirm, notify } from '@/platform/dialog';
 
@@ -40,7 +40,7 @@ export default function PaymentDetail() {
 			<Card className="gap-1">
 				<Txt variant="title">{peso(p.amount)}</Txt>
 				<Txt>{row.customer}</Txt>
-				<Txt className="text-muted">{pm.label(p.method)}{p.reference ? ` · ${p.reference}` : ''} · {toManilaInput(p.paid_at)}</Txt>
+				<Txt className="text-muted">{pm.label(p.method)}{p.reference ? ` · ${p.reference}` : ''} · {when(p.paid_at)}</Txt>
 				{ledger ? <Txt className={ledger.balance > 0 ? 'text-danger-ink' : 'text-success-ink'}>{ledger.balance > 0 ? `Still owes ${peso(ledger.balance)}` : ledger.balance < 0 ? `Credit ${peso(-ledger.balance)}` : 'Fully paid'}</Txt> : null}
 			</Card>
 			<Button variant="secondary" label="Open customer" onPress={() => router.push({ pathname: '/(main)/more/customers/history/[id]', params: { id: canon(p.customer_id) } })} />

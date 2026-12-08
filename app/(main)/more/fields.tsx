@@ -9,7 +9,7 @@ import { Card, EmptyState, Field, SectionTitle } from '@/ui/bits';
 import { QrPager } from '@/ui/QrPager';
 import { addFieldPhone, devicesQuery, pairPayloadFor, revokeFieldPhone, type PairPayload } from '@/db/repos/fields';
 import { confirm, notify } from '@/platform/dialog';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 
 export default function Fields() {
 	const { data: list } = useLiveQuery(devicesQuery());
@@ -44,7 +44,7 @@ export default function Fields() {
 						<Txt variant="heading">{d.label}</Txt>
 						<Txt variant="caption" className={d.revoked_at ? 'text-danger-ink' : 'text-success-ink'}>{d.revoked_at ? 'Removed' : 'Active'}</Txt>
 					</View>
-					<Txt variant="caption" className="text-muted">Paired {toManilaInput(d.paired_at)}</Txt>
+					<Txt variant="caption" className="text-muted">Paired {when(d.paired_at)}</Txt>
 					{d.revoked_at
 						? <Button small variant="secondary" label="Allow again" onPress={() => revokeFieldPhone(d.id, false)} />
 						: (

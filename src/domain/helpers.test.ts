@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, daysBetween, todayManila, toManilaInput, fromManilaInput } from './dates.ts';
+import { addDays, daysBetween, todayManila, toManilaInput, fromManilaInput, clock, when } from './dates.ts';
 import { wrapText } from './text.ts';
 import { checkPin, hashPin, validPin } from './pin.ts';
 import { parsePeso, centavosToInput } from './money.parse.ts';
@@ -83,4 +83,16 @@ test('monthGrid: Sunday-first weeks, padded, every day once', async () => {
 	assert.equal(dec.flat().filter(Boolean).length, 31);
 	assert.ok(dec.every((w) => w.length === 7));
 	assert.equal(monthGrid(2028, 2).flat().filter(Boolean).length, 29); // leap year
+});
+
+test('12-hour times in Manila; date fields accept AM/PM or 24-hour', () => {
+	assert.equal(clock('2026-12-08T08:35:00Z'), '4:35 PM');
+	assert.equal(clock('2026-12-07T16:05:00Z'), '12:05 AM');
+	assert.equal(clock('2026-12-08T04:00:00Z'), '12:00 PM');
+	assert.equal(when('2026-12-08T01:07:00Z'), '2026-12-08 9:07 AM');
+	assert.equal(fromManilaInput('2026-12-08 4:35 PM'), '2026-12-08T08:35:00.000Z');
+	assert.equal(fromManilaInput('2026-12-08 12:05 am'), '2026-12-07T16:05:00.000Z');
+	assert.equal(fromManilaInput('2026-12-08 16:35'), '2026-12-08T08:35:00.000Z');
+	assert.equal(fromManilaInput('2026-12-08 13:00 PM'), null);
+	assert.equal(fromManilaInput(when('2026-12-08T08:35:00Z')), '2026-12-08T08:35:00.000Z');
 });

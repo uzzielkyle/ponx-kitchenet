@@ -17,7 +17,7 @@ import { kulangOpen, lineCharge } from '@/domain/ledger';
 import { splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { notify } from '@/platform/dialog';
 import { fieldBalances } from '@/ui/useFieldBalances';
-import { toManilaInput } from '@/domain/dates';
+import { clock } from '@/domain/dates';
 
 /** Field Orders: Mom's pre-orders to deliver (change at the door, also after delivery) and this phone's walk-in sales. */
 export default function FieldOrders() {
@@ -88,7 +88,7 @@ export default function FieldOrders() {
 		<Screen title="Orders">
 			{!orders.length ? <EmptyState icon={Truck} text={today ? 'No pre-orders for today. Sync to get new ones.' : 'No menu for today yet. Sync to get today’s orders.'} /> : <SectionTitle>Pre-orders to deliver</SectionTitle>}
 			{locked ? <Txt className="text-warning-ink">Shift ended. Deliveries and bayad are locked until the next menu arrives.</Txt> : null}
-			{snap.at ? <Txt variant="caption" className="text-muted">Balances as of last sync {toManilaInput(snap.at).slice(11)}</Txt> : null}
+			{snap.at ? <Txt variant="caption" className="text-muted">Balances as of last sync {clock(snap.at)}</Txt> : null}
 			{orders.map((o) => {
 				const d = due(o.customerId);
 				const p = prev(o.customerId) + orders.filter((x) => x.customerId === o.customerId && x.id !== o.id).reduce((t, x) => t + x.amount, 0);
@@ -155,7 +155,7 @@ export default function FieldOrders() {
 			{walkins.map(([id, w]) => (
 				<Card key={id} className="gap-1 p-3">
 					<View className="flex-row justify-between"><Txt variant="heading">{w.number}</Txt><Money>{peso(w.total)}</Money></View>
-					<Txt variant="caption" className="text-muted">{toManilaInput(w.at).slice(11)} · {w.items.join(', ')}</Txt>
+					<Txt variant="caption" className="text-muted">{clock(w.at)} · {w.items.join(', ')}</Txt>
 				</Card>
 			))}
 		</Screen>

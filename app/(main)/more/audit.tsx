@@ -15,7 +15,7 @@ import { usePayMethods } from '@/ui/usePayMethods';
 import { likelyDuplicates } from '@/domain/names';
 import { peso, shortDate } from '@/domain/money';
 import { confirm, notify } from '@/platform/dialog';
-import { activeMenu, todayManila, toManilaInput } from '@/domain/dates';
+import { activeMenu, todayManila, when } from '@/domain/dates';
 
 /** Audit tab: the active menu only (decided 2026-12-08). Other days: Menu → Day summary. */
 export default function Audit() {
@@ -101,7 +101,7 @@ export function AuditBody({ menu }: { menu: Menu }) {
 					{done.map((c) => (
 						<Card key={c.id} className="gap-2">
 							<View className="flex-row justify-between items-center">
-								<Txt variant="caption" className="text-muted">{toManilaInput(c.accepted_at ?? c.updated_at).replace('T', ' ')}</Txt>
+								<Txt variant="caption" className="text-muted">{when(c.accepted_at ?? c.updated_at)}</Txt>
 								<Button small variant="tertiary" label="Undo accept" onPress={async () => { if (await confirm('Undo accept?', 'Everything from this accept goes back to "To accept".', 'Undo')) act(() => undoAccept(c.id), 'Accept undone'); }} />
 							</View>
 							{rejectedOf(c.summary_json).map((r) => (

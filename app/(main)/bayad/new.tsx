@@ -18,7 +18,7 @@ import { recordPayments } from '@/db/repos/payments';
 import { discardPayments } from '@/db/repos/undo';
 import { splitAcrossOrders, splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { normalizeName } from '@/domain/names';
-import { fromManilaInput, toManilaInput } from '@/domain/dates';
+import { fromManilaInput, when } from '@/domain/dates';
 import { peso, shortDate } from '@/domain/money';
 import { notify } from '@/platform/dialog';
 
@@ -31,7 +31,7 @@ export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: B
 	const pm = usePayMethods();
 	const show = useSnack((s) => s.show);
 	const [reference, setReference] = useState('');
-	const [paidAt, setPaidAt] = useState(toManilaInput(new Date().toISOString()));
+	const [paidAt, setPaidAt] = useState(when(new Date().toISOString()));
 	const [pickedIds, setPickedIds] = useState<string[]>(params.orderId ? [params.orderId] : []); // utang Mom taps (decided 2026-12-08)
 	const [typed, setTyped] = useState<PayDraft[] | null>(null); // null = use the suggested split
 	const { ledgers, input } = useLedger();
@@ -60,7 +60,7 @@ export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: B
 
 	const save = () => {
 		const at = fromManilaInput(paidAt);
-		if (!at) return notify('Check the date', 'Use YYYY-MM-DD HH:MM');
+		if (!at) return notify('Check the date', 'Use YYYY-MM-DD h:mm AM/PM');
 		const lines = toLines(drafts);
 		if (open.length && !params.credit && !picked.length) return notify('Tap the utang being paid');
 		const problem = splitProblem(lines, creditLeft, picked.length ? pickedDue : null);
@@ -99,7 +99,7 @@ export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: B
 			{creditLeft && !picked.length ? <Txt variant="caption" className="text-muted">Pick an order to pay it with their {peso(creditLeft)} credit.</Txt> : null}
 			<SplitPay drafts={drafts} onChange={setTyped} options={options} due={due} />
 			{needsRef ? <Field label="Reference no." value={reference} onChangeText={setReference} placeholder="GCash/Maya ref" /> : null}
-			<Field label="Paid at" value={paidAt} onChangeText={setPaidAt} hint="YYYY-MM-DD HH:MM" />
+			<Field label="Paid at" value={paidAt} onChangeText={setPaidAt} hint="YYYY-MM-DD h:mm AM/PM" />
 		</Screen>
 	);
 }

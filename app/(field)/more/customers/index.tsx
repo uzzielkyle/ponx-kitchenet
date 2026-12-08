@@ -11,7 +11,7 @@ import { useFieldCustomerBalances } from '@/ui/useFieldBalances';
 import { customersQuery } from '@/db/repos/customers';
 import { normalizeName } from '@/domain/names';
 import { peso } from '@/domain/money';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 
 type View_ = 'all' | 'utang' | 'credit';
 
@@ -29,7 +29,7 @@ export default function FieldCustomers() {
 		.sort((a, b) => (view === 'all' ? a.name.localeCompare(b.name) : Math.abs(bal(b.id)) - Math.abs(bal(a.id))));
 	return (
 		<Screen title="Customers">
-			<Txt variant="caption" className="text-muted">{snap.at ? `Balances: Main's at last sync ${toManilaInput(snap.at)}, plus sales and deliveries here since, minus bayad collected here.` : 'Sync with Main to see balances.'}</Txt>
+			<Txt variant="caption" className="text-muted">{snap.at ? `Balances: Main's at last sync ${when(snap.at)}, plus sales and deliveries here since, minus bayad collected here.` : 'Sync with Main to see balances.'}</Txt>
 			<Segmented value={view} onChange={setView} options={[{ value: 'all', label: 'All' }, { value: 'utang', label: 'With utang' }, { value: 'credit', label: 'With credit' }]} />
 			<Field label="Search" value={q} onChangeText={setQ} placeholder="Name" />
 			{list.length === 0 ? <EmptyState icon={Users} text={people.length ? 'No one matches.' : 'No customers yet. Sync with Main.'} /> : null}

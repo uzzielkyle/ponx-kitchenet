@@ -14,7 +14,7 @@ import { deliveryEventsQuery } from '@/db/repos/field';
 import { customersQuery } from '@/db/repos/customers';
 import { hasKulang, lineCharge } from '@/domain/ledger';
 import { peso, shortDate } from '@/domain/money';
-import { activeMenu, todayManila, toManilaInput } from '@/domain/dates';
+import { activeMenu, clock, todayManila } from '@/domain/dates';
 
 
 export type OrderPath = '/(main)/orders/[id]' | '/(main)/menu/order/[id]';
@@ -67,7 +67,7 @@ export function OrdersBody({ menuId, path }: { menuId: string; path: OrderPath }
 					<Money>{peso(total)}</Money>
 				</View>
 				{o.order.customer_id && addr.get(o.order.customer_id) ? <Txt variant="caption" className="text-muted" numberOfLines={1}>{addr.get(o.order.customer_id)}</Txt> : null}
-				<Txt variant="caption" className="text-muted">{o.order.number} · {toManilaInput(o.order.received_at).slice(11)}{o.order.status !== 'open' ? ` · ${o.order.status === 'cancelled' ? 'Cancelled' : 'Delivered'}` : deliveredByField.has(o.order.id) ? ' · Delivered (Field)' : ''}</Txt>
+				<Txt variant="caption" className="text-muted">{o.order.number} · {clock(o.order.received_at)}{o.order.status !== 'open' ? ` · ${o.order.status === 'cancelled' ? 'Cancelled' : 'Delivered'}` : deliveredByField.has(o.order.id) ? ' · Delivered (Field)' : ''}</Txt>
 				<Txt className={o.order.status === 'cancelled' ? 'text-muted line-through' : ''}>
 					{o.lines.filter((l) => l.resolution !== 'removed' && (l.filled_qty ?? l.qty) !== 0).map((l) => `${l.filled_qty ?? l.qty}× ${names.get(l.menu_item_id) ?? '?'}`).join(', ')}
 				</Txt>

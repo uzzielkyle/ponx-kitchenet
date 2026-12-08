@@ -16,7 +16,7 @@ import { customerStatus } from '@/domain/ledger';
 import { likelyDuplicates } from '@/domain/names';
 import { peso } from '@/domain/money';
 import { parsePeso } from '@/domain/money.parse';
-import { toManilaInput } from '@/domain/dates';
+import { when } from '@/domain/dates';
 import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from '@/ui/snackbar';
 
@@ -61,7 +61,7 @@ export default function CustomerHistory() {
 				<View key={i} className="flex-row items-center gap-3 py-2 border-b border-border">
 					<View className="flex-1">
 						<Txt>{e.kind === 'order' ? `Order ${e.ref}` : e.kind === 'payment' ? `Bayad ${e.ref}` : e.kind === 'opening' ? (e.amount > 0 ? 'Old utang (before the app)' : 'Old credit (before the app)') : e.ref}</Txt>
-						<Txt variant="caption" className="text-muted">{toManilaInput(e.at)}</Txt>
+						<Txt variant="caption" className="text-muted">{when(e.at)}</Txt>
 					</View>
 					<View className="items-end">
 						<Money className={e.amount < 0 ? 'text-success-ink' : ''}>{e.amount < 0 ? '−' : '+'}{peso(Math.abs(e.amount))}</Money>

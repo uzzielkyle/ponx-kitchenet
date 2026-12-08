@@ -8,7 +8,7 @@ import { Money, Txt } from './Txt';
 import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from './snackbar';
 import { peso } from '@/domain/money';
-import { toManilaInput } from '@/domain/dates';
+import { clock } from '@/domain/dates';
 import type { BentaLine } from '@/domain/ledger/benta';
 
 export interface LedgerItem {
@@ -40,7 +40,7 @@ export function BentaLedger({ items }: { items: LedgerItem[] }) {
 					<Txt variant="heading" className="flex-1" numberOfLines={1}>{l.title}</Txt>
 					<Money>{peso(l.amount)}</Money>
 				</View>
-				<Txt variant="caption" className={tone === 'due' ? 'text-danger-ink' : tone === 'ok' ? 'text-success-ink' : 'text-muted'}>{toManilaInput(l.at).slice(11)} · {sub}</Txt>
+				<Txt variant="caption" className={tone === 'due' ? 'text-danger-ink' : tone === 'ok' ? 'text-success-ink' : 'text-muted'}>{clock(l.at)} · {sub}</Txt>
 				{isOpen ? (
 					<View className="gap-2 pt-2 border-t border-border">
 						{details.map((d) => <Txt key={d} className="text-muted">{d}</Txt>)}

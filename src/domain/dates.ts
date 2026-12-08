@@ -19,11 +19,27 @@ export function toManilaInput(iso: string): string {
 	return d.toISOString().slice(0, 16).replace('T', ' ');
 }
 
-/** "YYYY-MM-DD HH:MM" Manila → ISO instant; null if malformed. */
+/** ISO instant → "4:35 PM" in Manila (12-hour, decided 2026-12-08). */
+export function clock(iso: string): string {
+	const [h, m] = toManilaInput(iso).slice(11).split(':').map(Number) as [number, number];
+	return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** ISO instant → "2026-12-08 4:35 PM" in Manila: what screens show and date fields start with. */
+export function when(iso: string): string {
+	return `${toManilaInput(iso).slice(0, 10)} ${clock(iso)}`;
+}
+
+/** "YYYY-MM-DD h:mm AM/PM" (or 24-hour "HH:MM") Manila → ISO instant; null if malformed. */
 export function fromManilaInput(s: string): string | null {
-	const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$/.exec(s.trim());
-	if (!m || Number(m[2]) > 23 || Number(m[3]) > 59) return null;
-	const t = Date.parse(`${m[1]}T${m[2]!.padStart(2, '0')}:${m[3]}:00+08:00`);
+	const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/.exec(s.trim());
+	if (!m || Number(m[3]) > 59) return null;
+	let h = Number(m[2]);
+	if (m[4]) {
+		if (h < 1 || h > 12) return null;
+		h = (h % 12) + (m[4].toUpperCase() === 'PM' ? 12 : 0);
+	} else if (h > 23) return null;
+	const t = Date.parse(`${m[1]}T${String(h).padStart(2, '0')}:${m[3]}:00+08:00`);
 	return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
