@@ -6,7 +6,7 @@ import { ClipboardList, Images, Lock, Plus, Star, Trash2, X } from 'lucide-react
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Field, Segmented, SectionTitle, Toggle } from '@/ui/bits';
+import { Card, Field, SectionTitle } from '@/ui/bits';
 import { DishThumb } from '@/ui/DishThumb';
 import { useColors } from '@/ui/useColors';
 import { useSnack } from '@/ui/snackbar';
@@ -14,11 +14,10 @@ import { notify, confirm } from '@/platform/dialog';
 import { dishesQuery } from '@/db/repos/glossary';
 import {
 	addDishToMenu, deleteMenu, menuItemsQuery, menuOrderCount, menusQuery, removeMenuItem, restoreMenuItem,
-	setItemPrice, toggleHighlight, updateMenu, type MenuRow,
+	setItemPrice, toggleHighlight, type MenuRow,
 } from '@/db/repos/menus';
 import { peso, shortDate } from '@/domain/money';
 import { parsePeso, centavosToInput } from '@/domain/money.parse';
-import type { Aspect } from '@/domain/layout';
 import { menuDeleteBlock, todayManila } from '@/domain/dates';
 
 function PriceInput({ row, closed }: { row: MenuRow; closed: boolean }) {
@@ -67,9 +66,6 @@ export default function MenuBuilder() {
 				onPress={() => router.push({ pathname: '/(main)/menu/[id]/preview', params: { id } })} />}>
 			{closed ? <Card className="flex-row items-center gap-2 bg-warning-tint border-warning"><Lock size={20} color={c.warning} /><Txt className="flex-1 text-warning-ink">Day ended. Items and prices are locked; bayad still works.</Txt></Card> : null}
 			<Button variant="secondary" icon={ClipboardList} label="Day summary" onPress={() => router.push({ pathname: '/(main)/menu/[id]/day', params: { id } })} />
-			<Segmented value={menu.aspect} onChange={(aspect: Aspect) => updateMenu(menu.id, { aspect })}
-				options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
-			<Toggle label="Show prices" value={menu.show_price} onChange={(show_price) => updateMenu(menu.id, { show_price })} />
 
 			<SectionTitle right={<Txt variant="caption" className="text-muted">{items.filter((i) => i.is_highlight).length}/3 highlights</Txt>}>
 				On this menu ({items.length})
