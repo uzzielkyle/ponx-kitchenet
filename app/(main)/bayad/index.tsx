@@ -31,10 +31,12 @@ export default function Benta() {
 	// A menu's bayad (same rule as Day summary): paid on its delivery date, or paid later for one of its orders.
 	const pays = payments.filter(({ payment: p }) => !menu || toManilaInput(p.paid_at).slice(0, 10) === menu.delivery_date || (!!p.order_id && menuOf.get(p.order_id) === menu.id));
 	const orderById = new Map(input.orders.map((o) => [o.id, o]));
+	const all = [...ledgers.values()];
+	const toCredit = (pid: string) => all.reduce((t, l) => t + (l.toCredit.get(pid) ?? 0), 0);
 	const rows: Row[] = [
 		...pays.map(({ payment: p, customer }): Row => ({
 			key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', voided: voided.has(p.id),
-			detail: `${p.number} · ${pm.label(p.method)} · ${phone(p.origin_device_id)}`,
+			detail: `${p.number} · ${pm.label(p.method)} · ${phone(p.origin_device_id)}${toCredit(p.id) ? ` · ${peso(toCredit(p.id))} to credit` : ''}`,
 			open: () => router.push({ pathname: '/(main)/bayad/[id]', params: { id: p.id } }),
 		})),
 		...[...ledgers.values()].flatMap((l) => [...l.orders].filter(([oid, o]) => menuOf.get(oid) === menu?.id && o.charge > o.paid).map(([oid, o]): Row => {
@@ -52,6 +54,9 @@ export default function Benta() {
 	for (const p of counted) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
 	const collected = counted.reduce((t, p) => t + p.amount, 0);
 	const utang = rows.filter((r) => r.kind === 'utang').reduce((t, r) => t + r.amount, 0);
+	const intoCredit = counted.reduce((t, p) => t + toCredit(p.id), 0);
+	// This menu's orders paid with money that came in before them (advance or opening credit).
+	const creditUsed = all.flatMap((l) => l.allocs).filter((a) => a.credit && menuOf.get(a.orderId) === menu?.id).reduce((t, a) => t + a.amount, 0);
 
 	return (
 		<Screen title="Benta">
@@ -59,6 +64,8 @@ export default function Benta() {
 			<Card className="gap-1">
 				{[...byMethod].map(([m, v]) => <View key={m} className="flex-row justify-between"><Txt>{pm.label(m)}</Txt><Money>{peso(v)}</Money></View>)}
 				<View className="flex-row justify-between border-t border-border pt-1"><Txt variant="heading">Collected</Txt><Money className="text-success-ink">{peso(collected)}</Money></View>
+				{intoCredit ? <View className="flex-row justify-between"><Txt>of which went to credit</Txt><Money>{peso(intoCredit)}</Money></View> : null}
+				{creditUsed ? <View className="flex-row justify-between"><Txt>Paid from credit</Txt><Money>{peso(creditUsed)}</Money></View> : null}
 				<View className="flex-row justify-between"><Txt variant="heading">Utang added</Txt><Money className="text-danger-ink">{peso(utang)}</Money></View>
 			</Card>
 			{rows.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet for this menu. Bayad and unpaid deliveries show here." /> : null}

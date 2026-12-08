@@ -34,6 +34,10 @@ export interface CustomerLedger {
 	orders: Map<string, OrderPay>;
 	oldestUnpaidAt: string | null;
 	timeline: { at: string; kind: 'order' | 'payment' | 'adjust' | 'opening'; ref: string; amount: number; running: number }[];
+	/** Which money paid which order. `credit`: the money came in before the order (advance or opening credit). */
+	allocs: { paymentId: string; orderId: string; amount: number; credit: boolean }[];
+	/** Per payment: the part that became credit when it came in (paid later orders, or still unused). */
+	toCredit: Map<string, number>;
 }
 
 export interface LedgerInput { orders: LOrder[]; payments: LPayment[]; corrections: LCorrection[]; customers: LCustomer[] }
@@ -67,21 +71,34 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 		const ps = payments.filter((p) => p.customerId === cid).sort(byTime);
 		const as = adjusts.filter((a) => a.customerId === cid).sort(byTime);
 		const paid = new Map(os.map((o) => [o.id, 0]));
-		let pool = 0;
+		const allocs: CustomerLedger['allocs'] = [];
+		const give = (p: { id: string; at: string }, o: { id: string; at: string }, amount: number) => {
+			if (amount <= 0) return;
+			paid.set(o.id, paid.get(o.id)! + amount);
+			allocs.push({ paymentId: p.id, orderId: o.id, amount, credit: p.at < o.at });
+		};
+		const pool: { p: (typeof ps)[number]; left: number }[] = []; // unapplied money, oldest first
 		for (const p of ps) {
 			let left = p.amount;
 			if (p.orderId && paid.has(p.orderId)) {
 				const o = os.find((x) => x.id === p.orderId)!;
 				const take = Math.min(left, Math.max(0, o.charge - paid.get(o.id)!));
-				paid.set(o.id, paid.get(o.id)! + take);
+				give(p, o, take);
 				left -= take;
 			}
-			pool += left;
+			if (left > 0) pool.push({ p, left });
 		}
-		for (const o of os) { // FIFO: oldest unpaid first
-			const take = Math.min(pool, Math.max(0, o.charge - paid.get(o.id)!));
-			paid.set(o.id, paid.get(o.id)! + take);
-			pool -= take;
+		for (const o of os) { // FIFO: oldest unpaid order takes the oldest money first
+			for (const m of pool) {
+				const take = Math.min(m.left, Math.max(0, o.charge - paid.get(o.id)!));
+				give(m.p, o, take);
+				m.left -= take;
+			}
+		}
+		const toCredit = new Map<string, number>();
+		for (const p of ps) {
+			const credit = p.amount - allocs.filter((a) => a.paymentId === p.id && !a.credit).reduce((t, a) => t + a.amount, 0);
+			if (credit > 0) toCredit.set(p.id, credit);
 		}
 		const orderPay = new Map<string, OrderPay>(os.map((o) => {
 			const p = paid.get(o.id)!;
@@ -98,6 +115,7 @@ export function buildLedgers(input: LedgerInput): Map<string, CustomerLedger> {
 		let running = 0;
 		out.set(cid, {
 			customerId: cid, charges, payments: payTotal, adjustments: adj, balance: charges - payTotal + adj, orders: orderPay,
+			allocs, toCredit,
 			oldestUnpaidAt: os.find((o) => paid.get(o.id)! < o.charge)?.at ?? null,
 			timeline: events.map((e) => ({ at: e.at, kind: e.kind, ref: e.ref, amount: e.amount, running: (running += e.amount) })),
 		});

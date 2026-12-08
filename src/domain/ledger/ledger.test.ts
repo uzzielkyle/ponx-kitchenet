@@ -106,3 +106,18 @@ test('orderDeltas: replace = − one dish, + another; removal keeps the charged 
 	assert.deepEqual(d, [{ menuItemId: 'a', qty: -2, unitPrice: 100 }, { menuItemId: 'c', qty: 2, unitPrice: 80 }]);
 	assert.throws(() => orderDeltas([], { x: 1 }, () => undefined), /not found/);
 });
+
+test('credit: advance bayad is tracked as credit, then as credit used by the later order', () => {
+	const L = buildLedgers({
+		customers: [{ id: 'c', name: 'Ana', mergedIntoId: null }], corrections: [],
+		payments: [
+			{ id: 'p1', customerId: 'c', orderId: null, amount: 500, at: '2026-12-01T00:00:00Z', number: 'M-1', method: 'cash' },
+			{ id: 'p2', customerId: 'c', orderId: null, amount: 300, at: '2026-12-03T00:00:00Z', number: 'M-2', method: 'cash' },
+		],
+		orders: [{ id: 'o1', customerId: 'c', at: '2026-12-02T00:00:00Z', number: 'M-9', charge: 700, cancelled: false, delivered: true }],
+	}).get('c')!;
+	assert.equal(L.balance, -100);
+	assert.deepEqual(L.allocs.map((a) => [a.paymentId, a.amount, a.credit]), [['p1', 500, true], ['p2', 200, false]]);
+	assert.equal(L.toCredit.get('p1'), 500); // all of it came in before any order
+	assert.equal(L.toCredit.get('p2'), 100); // 200 paid utang, 100 left over
+});

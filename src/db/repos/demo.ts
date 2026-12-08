@@ -7,6 +7,13 @@ import { recordPayment } from './payments';
 import { addFieldPhone } from './fields';
 import { customersQuery, setCustomerContact } from './customers';
 import { addDays, fromManilaInput, todayManila } from '../../domain/dates.ts';
+import { eq } from 'drizzle-orm';
+import { db } from '../client';
+import { devices } from '../schema';
+import { getSetting, setSetting, type SettingKey } from './settings';
+import { nowIso } from './stamp';
+import { changeOrder, collect, deliveriesQuery, fieldMenusQuery, markDelivered, recordSale } from './field';
+import { sqliteStore } from '../../sync/sqliteStore';
 
 // [name, category, price ₱, best seller]
 const DISHES: [string, string, number, boolean][] = [
@@ -81,4 +88,38 @@ export function seedDemo(): void {
 	// Tomorrow: draft menu.
 	const t2 = addDays(today, 1);
 	makeMenu(t2, ['Chicken Adobo', 'Tapsilog', 'Pinakbet', 'Buko Pandan', 'Sago’t Gulaman'], ['Tapsilog']);
+}
+
+/**
+ * Dev only: the Main demo, then this phone becomes the Field phone "Papa" as if it had just synced,
+ * plus some Field activity made through the real Field code (walk-ins, a delivery, a bayad, an order change).
+ */
+export function seedFieldDemo(): void {
+	seedDemo();
+	const mainId = getSetting('device_id') ?? '';
+	const papa = db.select().from(devices).where(eq(devices.label, 'Papa')).get();
+	if (!papa) throw new Error('Demo Field phone missing');
+	const balances = sqliteStore().balances(papa.id); // what Main would send on sync
+	const mainSeq = Number(getSetting('next_seq') ?? '1') - 1;
+	const set: [SettingKey, string][] = [
+		['role', 'field'], ['device_id', papa.id], ['main_id', mainId], ['device_label', 'Papa'], ['device_prefix', 'F1'], ['pair_key', papa.pair_key],
+		['next_order_no', '1'], ['next_payment_no', '1'], ['last_sync_at', nowIso()], ['last_sync_via', 'demo'],
+		['balance_snapshot', JSON.stringify({ at: nowIso(), mainAck: mainSeq, balances })],
+	];
+	for (const [k, v] of set) setSetting(k, v);
+	db.delete(devices).run(); // a Field phone keeps no pairing list
+
+	const today = todayManila();
+	const menu = fieldMenusQuery().all().find((m) => m.delivery_date === today)!;
+	const item = new Map(menuItemsQuery(menu.id).all().map((i) => [i.name, i]));
+	const cart = (lines: [string, number][]) => lines.map(([n, q]) => ({ menuItemId: item.get(n)!.id, qty: q, price: item.get(n)!.price }));
+	recordSale({ menuId: menu.id, cart: cart([['Leche Flan', 2], ['Iced Tea', 2]]), name: '', mode: 'paid', method: 'cash', paid: 0, reference: '' });
+	recordSale({ menuId: menu.id, cart: cart([['Pork Sinigang', 1], ['Extra Rice', 1]]), name: PEOPLE[1]!, mode: 'utang', method: 'cash', paid: 0, reference: '' });
+	const orderOf = (who: string) => deliveriesQuery(mainId).all().find((r) => r.customer === who)!.order;
+	const tess = orderOf(PEOPLE[6]!);
+	markDelivered(tess.id);
+	collect(tess.customer_id!, tess.id, 200 * 100, 'gcash', '');
+	// Nina's Adobo ran out at the door: one Adobo becomes one Kaldereta.
+	const nina = orderOf(PEOPLE[8]!);
+	changeOrder(nina.id, { [item.get('Chicken Adobo')!.id]: 2, [item.get('Beef Kaldereta')!.id]: 1 });
 }

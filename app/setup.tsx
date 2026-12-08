@@ -7,7 +7,7 @@ import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Field, Wordmark } from '@/ui/bits';
 import { setupMain } from '@/db/repos/device';
-import { seedDemo } from '@/db/repos/demo';
+import { seedDemo, seedFieldDemo } from '@/db/repos/demo';
 import { validPin } from '@/domain/pin';
 import { useApp } from '@/state/app';
 import { useBrand } from '@/state/brand';
@@ -46,6 +46,13 @@ export default function Setup() {
 					refreshBrand();
 					router.replace('/(main)/menu');
 				}} /> : null /* demo data: dev builds only */}
+				{__DEV__ ? <Button variant="tertiary" label="Try as Field phone (demo data)" onPress={async () => {
+					if (!(await confirm('Load Field demo?', 'Sets this phone up as the Field phone "Papa" with today\'s menu, pre-orders and a few sales, as if it had just synced. Erase the phone later to start for real.', 'Load demo'))) return;
+					seedFieldDemo();
+					refresh();
+					refreshBrand();
+					router.replace('/(field)/sell');
+				}} /> : null}
 			</Screen>
 		);
 	}

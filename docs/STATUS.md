@@ -204,6 +204,9 @@ Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask bef
 - **Active menu** (`activeMenu` in `src/domain/dates.ts`, tested) = today's menu unless ended, else the next upcoming. Only it takes **new orders** and **prepared counts** (repo guard `assertActive`; Orders turns the buttons off for other menus). Demo seeding bypasses it.
 - **Live screens fix**: `src/ui/useLive.ts` replaces drizzle's `useLiveQuery` everywhere (drizzle only re-ran on its FROM table, so joins went stale). Order page/list show served qty and charge (kulang reduce shows the lower price at once).
 - Bayad page has **Done** (back to where it was recorded) next to Share receipt. **Customers** top: Customers count · Utang ₱ · Credit ₱.
+- **Credit tracking**: the ledger now records which bayad paid which order (`allocs`, `toCredit`; tested). Benta shows "of which went to credit" and "Paid from credit"; each bayad row shows its part that went to credit; the order page shows "Paid from credit" and the customer's credit left. Credit still pays delivered orders automatically, oldest first.
+- **Orders list**: delivered + fully paid orders fold under "Done (n)", like Cancelled.
+- **Field demo** (dev builds): Setup → "Try as Field phone (demo data)" seeds Main's demo, then turns the phone into Field "Papa" as if just synced, with 2 walk-ins, a delivery + GCash bayad and an order change.
 
 ### To do
 9. Owner retest on the phone (APK), then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
