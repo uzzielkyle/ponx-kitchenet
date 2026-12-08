@@ -18,7 +18,7 @@ import { peso } from '@/domain/money';
 import { notify } from '@/platform/dialog';
 
 export default function NewBayad() {
-	const params = useLocalSearchParams<{ name?: string; orderId?: string }>();
+	const params = useLocalSearchParams<{ name?: string; orderId?: string; credit?: string }>();
 	const [name, setName] = useState(params.name ?? '');
 	const [amount, setAmount] = useState('');
 	const [method, setMethod] = useState<Method>('cash');
@@ -44,7 +44,8 @@ export default function NewBayad() {
 		} catch (e) { notify((e as Error).message); }
 	};
 	return (
-		<Screen title="Record bayad" footer={<Button label="Save bayad" onPress={save} />}>
+		<Screen title={params.credit ? 'Add credit' : 'Record bayad'} footer={<Button label={params.credit ? 'Save credit' : 'Save bayad'} onPress={save} />}>
+			{params.credit ? <Txt variant="caption" className="text-muted">Money paid in advance. It becomes credit and pays their next orders automatically.</Txt> : null}
 			<NameField value={name} onChange={setName} />
 			{ledger ? <Txt className={ledger.balance > 0 ? 'text-danger-ink' : 'text-success-ink'}>{ledger.balance > 0 ? `Utang ${peso(ledger.balance)}` : ledger.balance < 0 ? `Credit ${peso(-ledger.balance)}` : 'Fully paid'}</Txt> : null}
 			<Field label="Amount (₱)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
