@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import * as Clipboard from 'expo-clipboard';
-import { Copy, Share2 } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Copy, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -34,6 +34,7 @@ export default function Preview() {
 	const show = useSnack((x) => x.show);
 	const [variantId, setVariantId] = useState<VariantId>('compact');
 	const [texts, setTexts] = useState<{ title: string; tagline: string } | null>(null);
+	const [fold, setFold] = useState({ look: false, text: false }); // both start folded (the images come first)
 	const draft = texts ?? { title: menu?.title ?? '', tagline: menu?.tagline ?? '' };
 	const brand = useMemo(() => menu ? collageText({
 		deliveryDate: menu.delivery_date, business: s.business_name ?? '', page: s.page_name ?? '', contact: s.contact_no ?? '',
@@ -99,7 +100,11 @@ export default function Preview() {
 				}))} />
 			) : <Txt variant="caption" className="text-muted">One layout fits best for this menu.</Txt>}
 			<Card className="gap-2">
-				<Txt variant="heading">Look of this post</Txt>
+				<Pressable onPress={() => setFold({ ...fold, look: !fold.look })} accessibilityRole="button" accessibilityState={{ expanded: fold.look }} className="flex-row items-center justify-between min-h-12">
+					<View><Txt variant="heading">Look of this post</Txt><Txt variant="caption" className="text-muted">{LAYOUT_NAMES[style]} · {THEME_NAMES[theme]}{theme === 'plain' ? ` · ${PATTERN_NAMES[pattern]}` : ''}</Txt></View>
+					{fold.look ? <ChevronUp size={22} color={c.muted} /> : <ChevronDown size={22} color={c.muted} />}
+				</Pressable>
+				{fold.look ? <>
 				<Txt variant="label">Layout</Txt>
 				<Choices value={style} onChange={(v: LayoutStyle) => updateMenu(menu.id, { style: v })} options={LAYOUT_STYLES.map((v) => ({ value: v, label: LAYOUT_NAMES[v] }))} />
 				<Txt variant="label">Occasion</Txt>
@@ -109,12 +114,18 @@ export default function Preview() {
 					<Txt variant="label">Background</Txt>
 					<Choices value={pattern} onChange={(v: Pattern) => updateMenu(menu.id, { pattern: v })} options={PATTERNS.map((v) => ({ value: v, label: PATTERN_NAMES[v] }))} />
 				</> : null}
+				</> : null}
 			</Card>
 			<Card className="gap-2">
-				<Txt variant="heading">Text for this post</Txt>
+				<Pressable onPress={() => setFold({ ...fold, text: !fold.text })} accessibilityRole="button" accessibilityState={{ expanded: fold.text }} className="flex-row items-center justify-between min-h-12">
+					<Txt variant="heading">Text for this post</Txt>
+					{fold.text ? <ChevronUp size={22} color={c.muted} /> : <ChevronDown size={22} color={c.muted} />}
+				</Pressable>
+				{fold.text ? <>
 				<Field label="Title" value={draft.title} onChangeText={(title) => setTexts({ ...draft, title })} placeholder={defaults?.title} />
 				<Field label="Tagline" value={draft.tagline} onChangeText={(tagline) => setTexts({ ...draft, tagline })} placeholder={defaults?.tagline || 'None'} hint="Leave empty to use the Settings text" />
 				{texts ? <Button variant="secondary" label="Update collage" onPress={() => { updateMenu(menu.id, { title: draft.title.trim() || null, tagline: draft.tagline.trim() || null }); setTexts(null); }} /> : null}
+				</> : null}
 			</Card>
 			{error ? <Txt className="text-danger-ink">Could not draw the collage: {error}</Txt> : null}
 			{!images && !error ? <View className="py-12 items-center gap-2"><ActivityIndicator color={c.primary} /><Txt className="text-muted">Drawing…</Txt></View> : null}

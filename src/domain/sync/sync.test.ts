@@ -49,7 +49,7 @@ test('full loop: Field gets its slice, Main gets Field rows; re-sync is a no-op'
 	assert.equal(first.rejected.length, 0);
 	assert.equal(f1.get('dishes', 'd1')?.photo_path, null, 'photos never travel');
 	assert.ok(f1.get('allocations', 'a1') && !f1.get('allocations', 'a2'), 'only its own allocation');
-	assert.ok(f1.get('orders', 'o1') && f1.get('order_lines', 'l1') && !f1.get('orders', 'o2'), 'only its own deliveries');
+	assert.ok(f1.get('orders', 'o1') && f1.get('order_lines', 'l1') && f1.get('orders', 'o2'), 'every current order, no per-phone assignment');
 	assert.ok(!f1.get('menus', 'old') && !f1.get('menu_items', 'miOld'), 'old menus stay home');
 	assert.ok(!('audited_at' in f1.get('orders', 'o1')!), 'Main-local columns never travel');
 
@@ -178,15 +178,15 @@ test('ownership violations are dropped and reported, the rest applies', () => {
 	assert.equal(fr.rejected.length, 2);
 });
 
-test('reassigning an order moves it between Field phones', () => {
+test('every Field phone gets every order; a cancelled order leaves all of them', () => {
 	const { main, f1, f2 } = setup();
 	sync(main, f1); sync(main, f2);
-	assert.ok(f1.get('orders', 'o1'));
-	main.write('orders', { id: 'o1', assigned_field_id: 'F2' });
+	assert.ok(f1.get('orders', 'o1') && f2.get('orders', 'o1') && f2.get('order_lines', 'l1'));
+	main.write('orders', { id: 'o1', status: 'cancelled' });
 	sync(main, f1); sync(main, f2);
 	assert.equal(f1.get('orders', 'o1'), undefined);
-	assert.equal(f1.get('order_lines', 'l1'), undefined);
-	assert.ok(f2.get('orders', 'o1') && f2.get('order_lines', 'l1'), 'new owner gets the unchanged lines too');
+	assert.equal(f2.get('order_lines', 'l1'), undefined);
+	assert.ok(f1.get('orders', 'o2'), 'other orders stay');
 });
 
 test('10 sequential syncs with changes on both sides stay consistent', () => {

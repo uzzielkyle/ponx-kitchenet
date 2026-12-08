@@ -1,9 +1,8 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { HandCoins, Plus } from 'lucide-react-native';
+import { HandCoins } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
-import { Button } from '@/ui/Button';
 import { Card, EmptyState } from '@/ui/bits';
 import { useLedger } from '@/ui/useLedger';
 import { METHODS } from '@/db/repos/payments';
@@ -14,7 +13,8 @@ export default function Bayad() {
 	const { payments, corrections } = useLedger();
 	const voided = new Set(corrections.filter((c) => c.kind === 'void' && c.target_table === 'payments').map((c) => c.target_id));
 	return (
-		<Screen title="Bayad" footer={<Button label="Record bayad" icon={Plus} onPress={() => router.push('/(main)/bayad/new')} />}>
+		<Screen title="Bayad">
+			<Txt variant="caption" className="text-muted">Record bayad from the order (Orders → the order), or from the customer&apos;s ledger for old utang.</Txt>
 			{payments.length === 0 ? <EmptyState icon={HandCoins} text="No payments yet. Record one when a customer pays." /> : null}
 			{payments.slice(0, 100).map(({ payment: p, customer }) => (
 				<Card key={p.id} onPress={() => router.push({ pathname: '/(main)/bayad/[id]', params: { id: p.id } })} className="p-3">

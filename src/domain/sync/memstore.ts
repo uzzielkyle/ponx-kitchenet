@@ -54,7 +54,7 @@ export class MemStore implements SyncStore, SliceSource {
 		return sliceForField(this.ownRowsAfter(afterSeq), fieldId, this.minDate, { get: (t, id) => this.get(t, id), linesOf: (id) => this.all('order_lines').filter((l) => l.order_id === id) });
 	}
 	scopeOrders(fieldId: string) {
-		return this.all('orders').filter((o) => o.origin_device_id === this.selfId && o.source === 'online' && o.assigned_field_id === fieldId && String(this.get('menus', String(o.menu_id))?.delivery_date ?? '') >= this.minDate).map((o) => o.id);
+		return this.all('orders').filter((o) => o.origin_device_id === this.selfId && o.source === 'online' && o.status !== 'cancelled' && String(this.get('menus', String(o.menu_id))?.delivery_date ?? '') >= this.minDate).map((o) => o.id);
 	}
 	balances() { return this.balanceMap; }
 	isRevoked(id: string) { return this.revoked.has(id); }

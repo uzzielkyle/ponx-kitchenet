@@ -170,3 +170,33 @@ Known gaps / decisions:
 - Collage: 7 layouts, 15 occasion themes (auto by date), 4 everyday backgrounds, square photos, round price badges (migration 0004: menus.style/theme/pattern; Settings defaults).
 - Categories: she adds her own in Settings → Categories (no new defaults, by request).
 - Not yet on the phone: needs an APK rebuild.
+
+## Round 3 (2026-12-08) — IN PROGRESS · hand-off for the next session
+Owner tested on the phone (APK 2026-12-08 12:34): **QR sync works** both ways (Main phone ↔ laptop web Field at http://127.0.0.1:8099).
+Decisions are final (also in memory `business-decisions.md`, "Round 3"). Ask before changing any of them.
+
+### Done this round (committed)
+- QR pages end with `:` so a page whose base45 ends in a space survives paste/trim (was "Bad base45").
+- Tab pages: no double bottom gap (Screen skips the bottom inset inside `(main)`/`(field)`); `popToTopOnBlur` resets a tab when leaving it.
+- Field Collect → "Fully paid" (disabled) when nothing is due; Main ledger "Record bayad" disabled when balance ≤ 0.
+- Collage: price back to a **pill** badge (top-right of photo), best seller = small ★ drawn before the name (no round badge), sections **top-aligned**, partial rows start at the **left**.
+- Sync: **no per-phone assignment** — every Field phone gets every online order on a current menu; cancelled orders leave all Field phones (sync tests updated).
+- Orders (Main): saved order opens **read-only** (customer, address, Call, lines, status) with **Update order**; Update/Cancel hidden once delivered (Main or Field mark) or any bayad; "Delivered by" picker removed; cancelled orders fold into "Cancelled (n)" at the bottom of Orders; addresses under names.
+- Bayad tab: no "+ Record bayad" (record from the order, or the customer ledger for old utang).
+
+### To do (in this order)
+1. ~~Preview cards fold~~ — done (collapsed by default, summary line shows layout · occasion · background).
+2. **Audit rework** (`app/(main)/more/audit.tsx`, `src/db/repos/audit.ts`): per item checkboxes (sales, payments, new names, delivery marks); unchecked = **rejected** (void correction, don't count) and restorable; **Undo accept**; accepting a shift also adopts its new names (removes "This name came from a Field phone…" on the ledger contact card). Flag **duplicates**: same order delivered/collected by 2 Field phones → shown, Mom picks.
+3. **Shared menu picker** (`src/ui/MenuPicker`, `usePickedMenu`) also on **Bayad** and **Utang** (already on Orders, Kulang). Utang toggle: **All utang** vs **This menu** (still unpaid from that menu's orders).
+4. **Field: today's menu only + End shift**: Sell/Deliver/Collect only for today's menu; "End shift" locks them (Sync stays) until the next menu arrives. Deliveries empty-state text: no "assigned" wording. Show address/phone (already) on all orders.
+5. **Payment QR** images (GCash, Maya, banks): upload on EACH phone (Main Settings; Field small screen). Tapping a method in Record bayad / Collect shows that QR full-screen. Store like the logo (`saveLogo`-style PNG in photos/, setting keys per method).
+6. **Main Day summary + End day** (button on each menu screen): sales (pre-orders + Field walk-ins) and collections by method, Main and each Field phone separately; cooked vs sold per dish; delivered / undelivered / cancelled with names; utang added that day. **End day** = menu `closed` (no new orders, item/price edits; bayad still allowed; reopen with PIN). Never blocked — warns about open items; late Field syncs ("pahabol") still land in a closed menu and update the summary.
+7. Tests + typecheck + lint, commit, rebuild APK, owner retest. Then **LAN sync** test (`scripts/lan-field.ts`, laptop as Field) — still untested on device; Nearby untested.
+
+### How to run / build on this machine
+- Web preview: `mise run web` → http://localhost:8099 (Main demo data lives there). The laptop **Field** used for QR tests is http://127.0.0.1:8099 (separate browser storage, paired as "Daddy · F1").
+- APK (7.5 GB RAM laptop — builds get OOM-killed): close the web preview, then
+  `cd android && ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a GRADLE_OPTS="-Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false" ./gradlew app:assembleRelease -x lint -x test --no-daemon`
+  then `adb -s 204e2517 install -r app/build/outputs/apk/release/app-release.apk` (phone: OPPO CPH2641, arm64). If a native C++ step is OOM-killed, run its ninja dir with `-j1` (e.g. `/opt/android-sdk/cmake/3.22.1/bin/ninja -C node_modules/@shopify/react-native-skia/android/.cxx/RelWithDebInfo/<hash>/arm64-v8a -j1`) and rebuild.
+- New typed routes need a short `CI=1 npx expo start` (≈60 s) before `tsc` sees them.
+- `postinstall` restores `fix-prefab.gradle` for expo-nearby-connections 1.1.1.

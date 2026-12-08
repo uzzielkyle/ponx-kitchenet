@@ -66,7 +66,7 @@ export function sqliteStore(): SyncStore & SliceSource {
 		},
 		scopeOrders(fieldId) {
 			return db.select({ id: orders.id }).from(orders).innerJoin(menus, eq(menus.id, orders.menu_id))
-				.where(and(eq(orders.origin_device_id, selfId), eq(orders.source, 'online'), eq(orders.assigned_field_id, fieldId), sql`${menus.delivery_date} >= ${sliceMinDate()}`, isNull(orders.deleted_at), ne(orders.status, 'cancelled')))
+				.where(and(eq(orders.origin_device_id, selfId), eq(orders.source, 'online'), sql`${menus.delivery_date} >= ${sliceMinDate()}`, isNull(orders.deleted_at), ne(orders.status, 'cancelled')))
 				.all().map((r) => r.id);
 		},
 		/**

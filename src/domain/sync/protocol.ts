@@ -191,14 +191,14 @@ export interface SliceLookup {
 /**
  * Filters Main's changed rows to what one Field phone needs (instructions §4 step 4):
  * current menus and their items, glossary names without photos, its own allocations,
- * its assigned online orders with all their lines, and the customer name list.
+ * every online order on a current menu with all its lines (no per-phone assignment, decided 2026-12-08), and the customer name list.
  */
 export function sliceForField(changed: WireRow[], fieldId: string, minDate: string, look: SliceLookup): WireRow[] {
 	const menuOk = (menuId: unknown) => {
 		const m = look.get('menus', String(menuId));
 		return !!m && String(m.delivery_date) >= minDate;
 	};
-	const orderOk = (o: Row | undefined) => !!o && o.source === 'online' && o.assigned_field_id === fieldId && menuOk(o.menu_id);
+	const orderOk = (o: Row | undefined) => !!o && o.source === 'online' && menuOk(o.menu_id);
 	const out = new Map<string, WireRow>();
 	const add = (w: WireRow) => out.set(`${w.t}:${w.r.id}`, w);
 	for (const w of changed) {
