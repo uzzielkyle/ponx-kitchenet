@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useLiveQuery } from '@/ui/useLive';
-import { HandCoins } from 'lucide-react-native';
+import { HandCoins, Undo2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -11,12 +11,15 @@ import { deliveriesQuery, deliveryEventsQuery } from '@/db/repos/field';
 import { lineCharge } from '@/domain/ledger';
 import { peso } from '@/domain/money';
 import { todayManila, toManilaInput } from '@/domain/dates';
-import { confirm } from '@/platform/dialog';
+import { confirm, notify } from '@/platform/dialog';
+import { useSnack } from '@/ui/snackbar';
+import { discardOrder } from '@/db/repos/undo';
 
 interface Row { key: string; at: string; who: string; amount: number; detail: string; kind: 'bayad' | 'utang' }
 
 /** Field Benta: this phone's money today — each bayad it collected and each sale/delivery it left unpaid — then sold per dish and End shift. */
 export default function FieldBenta() {
+	const show = useSnack((x) => x.show);
 	const { fieldId, mainId, today, rows, sold, pays, locked } = useField(true);
 	const { data: pre } = useLiveQuery(deliveriesQuery(mainId));
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
@@ -53,6 +56,9 @@ export default function FieldBenta() {
 	const utang = list.filter((r) => r.kind === 'utang').reduce((t, r) => t + r.amount, 0);
 	const end = async () => { if (today && (await confirm('End shift?', 'Sell and Orders lock until the next menu arrives. Sync stays open.', 'End shift'))) endShift(today.id); };
 
+	// Newest walk-in sale of this phone today, for Undo (accidental taps; decided 2026-12-08).
+	const lastSale = [...mine].filter(([, o]) => o.walkin).map(([id, o]) => ({ id, ...o })).sort((a, b) => b.number.localeCompare(a.number))[0]; // numbers only go up on this phone
+
 	return (
 		<Screen title="Benta" footer={today && !locked ? <Button variant="secondary" label="End shift" onPress={end} /> : undefined}>
 			{locked ? <Txt className="text-warning-ink">Shift ended. Sync so Main can audit.</Txt> : null}
@@ -62,6 +68,12 @@ export default function FieldBenta() {
 				<View className="flex-row justify-between"><Txt variant="heading">Not collected</Txt><Money className="text-danger-ink">{peso(utang)}</Money></View>
 			</Card>
 			<Txt variant="caption" className="text-muted">Count the cash against “Cash”. Sync before handing over so Main can audit.</Txt>
+			{lastSale && !locked ? (
+				<Button variant="tertiary" icon={Undo2} label={`Undo last sale · ${lastSale.number}`} onPress={async () => {
+					if (!(await confirm('Undo this sale?', `${lastSale.number} · ${lastSale.who} · ${peso(lastSale.total)} will be deleted, with its bayad.`, 'Undo sale'))) return;
+					try { discardOrder(lastSale.id); show(`${lastSale.number} undone`); } catch (e) { notify((e as Error).message); }
+				}} />
+			) : null}
 			{list.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet today." /> : null}
 			{list.map((r) => (
 				<Card key={r.key} className="p-3">

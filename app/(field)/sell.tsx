@@ -11,6 +11,7 @@ import { useField } from '@/ui/useField';
 import { usePayQr } from '@/ui/PayQr';
 import { usePayMethods } from '@/ui/usePayMethods';
 import { useSnack } from '@/ui/snackbar';
+import { discardOrder } from '@/db/repos/undo';
 import { type Method } from '@/db/repos/payments';
 import { recordSale, type PayMode } from '@/db/repos/field';
 import { parsePeso } from '@/domain/money.parse';
@@ -50,7 +51,9 @@ export default function Sell() {
 				paid: mode === 'partial' ? (parsePeso(paid) ?? 0) : 0,
 				cart: rows.map((x) => ({ menuItemId: x.id, qty: cart[x.id] ?? 0, price: x.price })),
 			});
-			show(`Sold ${r.number} · ${peso(total)}`);
+			const before = { cart, name };
+			// Undo (decided 2026-12-08): the sale is deleted and the cart comes back.
+			show(`Sold ${r.number} · ${peso(total)}`, () => { discardOrder(r.orderId); setCart(before.cart); setName(before.name); });
 			setCart({}); setName(''); setMode('paid'); setPaid(''); setRef('');
 		} catch (e) { notify((e as Error).message); }
 	};

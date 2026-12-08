@@ -12,6 +12,7 @@ import { useSnack } from '@/ui/snackbar';
 import { SplitPay, toDrafts, toLines, type PayDraft } from '@/ui/SplitPay';
 import { customersQuery } from '@/db/repos/customers';
 import { recordPayments } from '@/db/repos/payments';
+import { discardPayments } from '@/db/repos/undo';
 import { splitPrefill, splitProblem } from '@/domain/ledger/split';
 import { normalizeName } from '@/domain/names';
 import { fromManilaInput, toManilaInput } from '@/domain/dates';
@@ -54,7 +55,7 @@ export default function NewBayad({ detail = '/(main)/bayad/[id]' }: { detail?: B
 		if (problem) return notify(problem);
 		try {
 			const ids = recordPayments(lines.map((l) => ({ customerName: name, amount: l.amount, method: l.method, reference: l.method === 'cash' || l.method === 'credit' ? '' : reference, paidAt: at, orderId: orderId || null })));
-			if (ids.length > 1) show(`Saved ${ids.length} bayad`);
+			show(ids.length > 1 ? `Saved ${ids.length} bayad` : 'Bayad saved', () => { discardPayments(ids); router.back(); });
 			router.replace({ pathname: detail, params: { id: ids[0]! } });
 		} catch (e) { notify((e as Error).message); }
 	};

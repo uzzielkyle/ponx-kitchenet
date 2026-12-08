@@ -14,6 +14,7 @@ import { matchNames } from '@/domain/names';
 import { fromManilaInput, toManilaInput } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import { confirm, notify } from '@/platform/dialog';
+import { discardOrder } from '@/db/repos/undo';
 import { useSnack } from '@/ui/snackbar';
 import { useLedger } from '@/ui/useLedger';
 import { orderSlip, shareReceipt } from '@/services/receipts';
@@ -58,7 +59,7 @@ export default function OrderEdit() {
 				show('Order updated');
 			} else {
 				const newId = createOrder(input);
-				show('Order added');
+				show('Order added', () => { discardOrder(newId); router.back(); });
 				router.replace({ pathname: '/(main)/orders/[id]', params: { id: newId, menuId } });
 			}
 		} catch (e) { notify((e as Error).message); }
