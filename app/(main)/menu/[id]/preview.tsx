@@ -7,13 +7,13 @@ import { ChevronDown, ChevronUp, Copy, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Choices, Field, Segmented, SectionTitle } from '@/ui/bits';
+import { Card, Choices, Field, Segmented, SectionTitle, Toggle } from '@/ui/bits';
 import { useSnack } from '@/ui/snackbar';
 import { useColors } from '@/ui/useColors';
 import { menuItemsQuery, menusQuery, toLayoutItems, updateMenu } from '@/db/repos/menus';
 import { allSettings } from '@/db/repos/settings';
 import { getTemplate } from '@/db/repos/captionTemplate';
-import { buildVariants, canvasHeight, CANVAS, LAYOUT_NAMES, LAYOUT_STYLES, type LayoutStyle, type Page, type VariantId } from '@/domain/layout';
+import { buildVariants, canvasHeight, CANVAS, LAYOUT_NAMES, LAYOUT_STYLES, type Aspect, type LayoutStyle, type Page, type VariantId } from '@/domain/layout';
 import { PATTERN_NAMES, PATTERNS, THEME_IDS, THEME_NAMES, themeForDate, type Pattern, type ThemeId } from '@/domain/theme';
 import { buildCaptions } from '@/domain/caption';
 import { collageText } from '@/domain/caption/collageText';
@@ -101,10 +101,14 @@ export default function Preview() {
 			) : <Txt variant="caption" className="text-muted">One layout fits best for this menu.</Txt>}
 			<Card className="gap-2">
 				<Pressable onPress={() => setFold({ ...fold, look: !fold.look })} accessibilityRole="button" accessibilityState={{ expanded: fold.look }} className="flex-row items-center justify-between min-h-12">
-					<View><Txt variant="heading">Look of this post</Txt><Txt variant="caption" className="text-muted">{LAYOUT_NAMES[style]} · {THEME_NAMES[theme]}{theme === 'plain' ? ` · ${PATTERN_NAMES[pattern]}` : ''}</Txt></View>
+					<View><Txt variant="heading">Look of this post</Txt><Txt variant="caption" className="text-muted">{menu.aspect} · {menu.show_price ? 'prices' : 'no prices'} · {LAYOUT_NAMES[style]} · {THEME_NAMES[theme]}{theme === 'plain' ? ` · ${PATTERN_NAMES[pattern]}` : ''}</Txt></View>
 					{fold.look ? <ChevronUp size={22} color={c.muted} /> : <ChevronDown size={22} color={c.muted} />}
 				</Pressable>
 				{fold.look ? <>
+				<Txt variant="label">Size</Txt>
+				<Segmented value={menu.aspect} onChange={(aspect: Aspect) => updateMenu(menu.id, { aspect })}
+					options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
+				<Toggle label="Show prices" value={menu.show_price} onChange={(show_price) => updateMenu(menu.id, { show_price })} />
 				<Txt variant="label">Layout</Txt>
 				<Choices value={style} onChange={(v: LayoutStyle) => updateMenu(menu.id, { style: v })} options={LAYOUT_STYLES.map((v) => ({ value: v, label: LAYOUT_NAMES[v] }))} />
 				<Txt variant="label">Occasion</Txt>
