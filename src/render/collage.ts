@@ -56,14 +56,16 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 		page.highlights.forEach((t) => drawOverlay(x, t, imgs.get(t.item.id) ?? null, true));
 		for (const sec of page.sections) {
 			const h = sec.heading;
-			const hf = fit(tf.serif, sec.title, 36, 24, h.w * 0.7);
 			const by = h.y + h.h * 0.72;
-			c.drawText(sec.title, h.x, by, paint(T.ink), hf);
-			const lineX = h.x + width(hf, sec.title) + 18;
-			c.drawRect({ x: lineX, y: by - hf.getSize() * 0.3, width: h.x + h.w - lineX, height: 2 }, paint(T.rule));
+			if (page.style === 'classic') {
+				const cap = sec.title.toUpperCase();
+				const hf = fit(tf[700], cap, 22, 16, h.w * 0.8);
+				c.drawText(cap, h.x + (h.w - width(hf, cap)) / 2, by, paint(T.accent), hf);
+			} else c.drawText(sec.title, h.x, by, paint(T.ink), fit(tf.serif, sec.title, 36, 24, h.w * 0.7)); // no rule after it (too many lines)
 			for (const t of sec.tiles) {
 				const img = imgs.get(t.item.id) ?? null;
-				if (t.size === 'row') drawRow(x, t, img);
+				if (page.style === 'classic') drawClassicRow(x, t);
+				else if (t.size === 'row') drawRow(x, t, img);
 				else if (t.size === 'overlay') drawOverlay(x, t, img, false);
 				else drawTile(x, t, img);
 			}
@@ -80,7 +82,9 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	});
 }
 
-function drawHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
+function drawHeader(x0: Ctx, page: Page, logo: SkImage | null) {
+	if (page.style === 'classic') return drawClassicHeader(x0, page, logo);
+	const { c, T, tf, info } = x0;
 	const hd = page.header;
 	let x = hd.x;
 	if (logo) {
@@ -109,7 +113,59 @@ function drawHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
 			c.drawText(pt, right - width(pf, pt), ty + 32, paint(T.muted), pf);
 		}
 	}
-	c.drawRect({ x: hd.x, y: hd.y + hd.h + 4, width: hd.w, height: 2 }, paint(T.rule));
+}
+
+/** Classic menu header (the 2026-12-08 sample): small business name in accent caps, big centred title, tagline, short accent rule. */
+function drawClassicHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
+	const hd = page.header;
+	const mid = hd.x + hd.w / 2;
+	const centre = (t: string, f: SkFont, y: number, color: string) => c.drawText(t, mid - width(f, t) / 2, y, paint(color), f);
+	let y = hd.y;
+	if (logo) {
+		const ls = hd.h * 0.22;
+		drawContain(c, logo, mid - ls / 2, y, ls, ls);
+		y += ls + 8;
+	}
+	const biz = info.business.toUpperCase();
+	const bf = fit(tf[700], biz, 22, 14, hd.w * 0.8);
+	y += bf.getSize();
+	centre(biz, bf, y, T.accent);
+	const title = info.title || info.business;
+	const tfont = fit(tf.serif, title, 76, 36, hd.w * 0.9);
+	y += tfont.getSize() * 1.05;
+	centre(title, tfont, y, T.ink);
+	if (info.tagline) {
+		const gf = fit(tf.serifRegular, info.tagline, 28, 18, hd.w * 0.8);
+		y += gf.getSize() * 1.35;
+		centre(info.tagline, gf, y, T.muted);
+	}
+	c.drawRect({ x: mid - 40, y: y + 18, width: 80, height: 2 }, paint(T.accent));
+	if (page.total > 1) {
+		const pf = font(tf[600], 18);
+		const pt = `${page.index + 1} / ${page.total}`;
+		c.drawText(pt, hd.x + hd.w - width(pf, pt), hd.y + 18, paint(T.muted), pf);
+	}
+}
+
+/** Classic menu line: serif name ······ square price tag (no photo). */
+function drawClassicRow(x: Ctx, t: Tile) {
+	const { c, T, tf, info } = x;
+	const { rect } = t;
+	const size = Math.max(22, Math.min(40, rect.h * 0.5));
+	const nf = font(tf.serif, size);
+	const base = rect.y + rect.h / 2 + size * 0.3;
+	const bs = size * 0.72;
+	const price = peso(t.item.price);
+	const tagW = info.showPrice ? badgeW(x, price, bs) : 0;
+	const ind = star(x, t.item.isBestSeller, rect.x, base, size);
+	let name = t.item.name;
+	const maxName = rect.w - ind - tagW - 40;
+	while (name.length > 3 && width(nf, name) > maxName) name = `${name.slice(0, -2).trimEnd()}…`;
+	c.drawText(name, rect.x + ind, base, paint(T.ink), nf);
+	if (!info.showPrice) return;
+	priceBadge(x, price, rect.x + rect.w, base, size, bs);
+	const from = rect.x + ind + width(nf, name) + 14, to = rect.x + rect.w - tagW - 14;
+	for (let d = from; d < to; d += 10) c.drawRect({ x: d, y: base - 6, width: 2, height: 2 }, paint(T.muted, { alpha: 0.5 }));
 }
 
 const badgeW = ({ tf }: Ctx, text: string, size: number) => width(font(tf[700], size), text) + size * 1.2;
