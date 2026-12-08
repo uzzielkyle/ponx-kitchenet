@@ -7,7 +7,9 @@ export type SettingKey =
 	| 'business_name' | 'page_name' | 'contact_no' | 'logo_path' | 'collage_title' | 'collage_tagline' | 'collage_footer' | 'collage_style' | 'collage_pattern'
 	| 'caption_header' | 'caption_item' | 'caption_footer' | 'default_aspect' | 'last_backup_at'
 	| 'next_seq' | 'next_order_no' | 'next_payment_no' | 'field_counter'
-	| 'lan_token' | 'lan_last' | 'balance_snapshot' | 'last_sync_at' | 'last_sync_via';
+	| 'lan_token' | 'lan_last' | 'balance_snapshot' | 'last_sync_at' | 'last_sync_via'
+	| 'qr_gcash' | 'qr_maya' | 'qr_other' // this phone's payment QR images (photos/…)
+	| 'shift_ended_menu'; // Field: id of the menu whose shift was ended (locks sell/deliver/collect)
 
 export function getSetting(key: SettingKey, tx: DB | Tx = db): string | null {
 	return tx.select().from(settings).where(eq(settings.key, key)).get()?.value ?? null;
@@ -16,6 +18,9 @@ export function getSetting(key: SettingKey, tx: DB | Tx = db): string | null {
 export function setSetting(key: SettingKey, value: string, tx: DB | Tx = db): void {
 	tx.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run();
 }
+
+/** Live single setting (for screens that must react when it changes). */
+export const settingQuery = (key: SettingKey) => db.select().from(settings).where(eq(settings.key, key));
 
 export function allSettings(): Partial<Record<SettingKey, string>> {
 	return Object.fromEntries(db.select().from(settings).all().map((r) => [r.key, r.value]));

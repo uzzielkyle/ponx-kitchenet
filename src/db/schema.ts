@@ -141,6 +141,7 @@ export const delivery_events = sqliteTable('delivery_events', {
 	field_id: text('field_id').notNull(),
 	kind: text('kind', { enum: ['delivered'] }).notNull(),
 	at: text('at').notNull(),
+	audited_at: text('audited_at'), // Main-local, never synced
 });
 
 /** Every table that travels in a sync batch, keyed by its wire name. */

@@ -1,9 +1,10 @@
 import { and, eq, getTableColumns, gt, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client';
-import { delivery_events, devices, menus, order_lines, orders, payments, peer_cursors, syncTables } from '../db/schema';
+import { devices, menus, order_lines, orders, payments, peer_cursors, syncTables } from '../db/schema';
 import { getSetting } from '../db/repos/settings';
 import { allCustomersQuery, ledgerOrderRowsQuery, toLedgerInput } from '../db/repos/ledger';
 import { correctionsQuery } from '../db/repos/payments';
+import { deliveryEventsQuery } from '../db/repos/field';
 import { buildLedgers, canonicalizer } from '../domain/ledger/index.ts';
 import { sliceForField, type Cursor, type Row, type SliceSource, type SyncStore, type Table, type WireRow } from '../domain/sync/protocol.ts';
 import { addDays, todayManila } from '../domain/dates.ts';
@@ -76,7 +77,7 @@ export function sqliteStore(): SyncStore & SliceSource {
 		balances(fieldId) {
 			const ids = new Set(this.scopeOrders(fieldId));
 			if (!ids.size) return {};
-			const marked = new Set(db.select({ id: delivery_events.order_id }).from(delivery_events).where(isNull(delivery_events.deleted_at)).all().map((e) => e.id));
+			const marked = new Set(deliveryEventsQuery().all().map((e) => e.order_id));
 			const input = toLedgerInput(ledgerOrderRowsQuery().all(), db.select().from(payments).where(isNull(payments.deleted_at)).all(), correctionsQuery().all(), allCustomersQuery().all(), marked);
 			const L = buildLedgers(input);
 			const canon = canonicalizer(input.customers, input.corrections);

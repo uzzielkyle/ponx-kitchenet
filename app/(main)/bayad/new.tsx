@@ -5,6 +5,7 @@ import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Choices, Field } from '@/ui/bits';
+import { usePayQr } from '@/ui/PayQr';
 import { NameField } from '@/ui/NameField';
 import { useLedger } from '@/ui/useLedger';
 import { customersQuery } from '@/db/repos/customers';
@@ -20,6 +21,7 @@ export default function NewBayad() {
 	const [name, setName] = useState(params.name ?? '');
 	const [amount, setAmount] = useState('');
 	const [method, setMethod] = useState<Method>('cash');
+	const qr = usePayQr(setMethod);
 	const [reference, setReference] = useState('');
 	const [paidAt, setPaidAt] = useState(toManilaInput(new Date().toISOString()));
 	const [orderId, setOrderId] = useState(params.orderId ?? '');
@@ -46,7 +48,8 @@ export default function NewBayad() {
 			<Field label="Amount (₱)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
 			{ledger && ledger.balance > 0 ? <Button small variant="secondary" label={`Pay all ${peso(ledger.balance)}`} onPress={() => setAmount(String(ledger.balance / 100))} /> : null}
 			<Txt variant="label">Method</Txt>
-			<Choices value={method} onChange={setMethod} options={METHODS} />
+			<Choices value={method} onChange={qr.pick} options={METHODS} />
+			{qr.sheet}
 			{method !== 'cash' ? <Field label="Reference no." value={reference} onChangeText={setReference} placeholder="GCash/Maya ref" /> : null}
 			<Field label="Paid at" value={paidAt} onChangeText={setPaidAt} hint="YYYY-MM-DD HH:MM" />
 			{unpaid.length ? (

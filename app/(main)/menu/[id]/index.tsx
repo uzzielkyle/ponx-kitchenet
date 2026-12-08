@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { Images, Plus, Star, Trash2, X } from 'lucide-react-native';
+import { ClipboardList, Images, Lock, Plus, Star, Trash2, X } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -20,14 +20,14 @@ import { peso, shortDate } from '@/domain/money';
 import { parsePeso, centavosToInput } from '@/domain/money.parse';
 import type { Aspect } from '@/domain/layout';
 
-function PriceInput({ row }: { row: MenuRow }) {
+function PriceInput({ row, closed }: { row: MenuRow; closed: boolean }) {
 	const [v, setV] = useState(centavosToInput(row.price));
 	const commit = () => {
 		const p = parsePeso(v);
 		if (p === null) { setV(centavosToInput(row.price)); return notify('Enter a valid price'); }
-		if (p !== row.price) setItemPrice(row.id, p);
+		if (p !== row.price) try { setItemPrice(row.id, p); } catch (e) { setV(centavosToInput(row.price)); notify((e as Error).message); }
 	};
-	return <Field label="Price ₱" value={v} onChangeText={setV} onBlur={commit} onSubmitEditing={commit} keyboardType="decimal-pad" />;
+	return <Field label="Price ₱" value={v} onChangeText={setV} onBlur={commit} onSubmitEditing={commit} keyboardType="decimal-pad" editable={!closed} />;
 }
 
 export default function MenuBuilder() {
@@ -47,8 +47,9 @@ export default function MenuBuilder() {
 	const highlight = (rowId: string) => {
 		try { toggleHighlight(rowId); } catch (e) { notify((e as Error).message); }
 	};
+	const closed = menu.status === 'closed';
 	const remove = (row: MenuRow) => {
-		removeMenuItem(row.id);
+		try { removeMenuItem(row.id); } catch (e) { return notify((e as Error).message); }
 		show(`${row.name} removed`, () => restoreMenuItem(row.id));
 	};
 	const del = async () => {
@@ -61,6 +62,8 @@ export default function MenuBuilder() {
 		<Screen title={shortDate(menu.delivery_date)}
 			footer={<Button label="Preview and share" icon={Images} disabled={!items.length}
 				onPress={() => router.push({ pathname: '/(main)/menu/[id]/preview', params: { id } })} />}>
+			{closed ? <Card className="flex-row items-center gap-2 bg-warning-tint border-warning"><Lock size={20} color={c.warning} /><Txt className="flex-1 text-warning-ink">Day ended. Items and prices are locked; bayad still works.</Txt></Card> : null}
+			<Button variant="secondary" icon={ClipboardList} label="Day summary" onPress={() => router.push({ pathname: '/(main)/menu/[id]/day', params: { id } })} />
 			<Segmented value={menu.aspect} onChange={(aspect: Aspect) => updateMenu(menu.id, { aspect })}
 				options={[{ value: '1:1', label: 'Square 1:1' }, { value: '3:4', label: 'Portrait 3:4' }]} />
 			<Toggle label="Show prices" value={menu.show_price} onChange={(show_price) => updateMenu(menu.id, { show_price })} />
@@ -85,10 +88,11 @@ export default function MenuBuilder() {
 							<X size={24} color={c.muted} strokeWidth={1.75} />
 						</Pressable>
 					</View>
-					<PriceInput key={row.price} row={row} />
+					<PriceInput key={row.price} row={row} closed={closed} />
 				</Card>
 			))}
 
+			{closed ? null : <>
 			<SectionTitle right={<Button small variant="tertiary" icon={Plus} label="New dish" onPress={() => router.push({ pathname: '/(main)/menu/[id]/new-dish', params: { id } })} />}>Add from glossary</SectionTitle>
 			<Field label="Search" value={q} onChangeText={setQ} placeholder="Dish name" />
 			{dishes.length === 0 ? <Button variant="secondary" label="Add dishes to the glossary" onPress={() => router.push('/(main)/more/glossary/new')} /> : null}
@@ -102,6 +106,7 @@ export default function MenuBuilder() {
 					</View>
 				</Card>
 			))}
+			</>}
 			<Button variant="destructive" icon={Trash2} label="Delete menu" onPress={del} className="mt-6" />
 		</Screen>
 	);

@@ -1,41 +1,74 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../client';
-import { allocations, corrections, customers, delivery_events, dishes, menu_items, order_lines, orders, payments, shift_closes } from '../schema';
+import { allocations, corrections, customers, delivery_events, devices, dishes, menu_items, order_lines, orders, payments, shift_closes } from '../schema';
 import { mergeCustomers, METHODS, type Method } from './payments';
-import { stampNew, nowIso } from './stamp';
+import { stampNew, stampUpdate, nowIso } from './stamp';
+import { getSetting } from './settings';
+import { peso } from '../../domain/money.ts';
+
+export type AuditTable = 'orders' | 'payments' | 'delivery_events';
+/** One thing a Field phone did that Mom accepts (counts) or rejects (void correction). `dupe`: another Field phone did the same order. */
+export interface AuditItem { table: AuditTable; id: string; label: string; dupe: string | null }
 
 export interface ShiftSummary {
 	items: { menuItemId: string; name: string; allocated: number; sold: number; unsold: number }[];
 	salesValue: number;
 	byMethod: Record<Method, number>;
 	collected: number;
-	deliveries: number;
-	orderIds: string[];
-	paymentIds: string[];
+	pending: AuditItem[];
 }
 
-/** What one Field phone did for one menu, from rows Main has received. `pendingOnly` skips already-accepted rows. */
-export function shiftSummary(fieldId: string, menuId: string, pendingOnly = true): ShiftSummary {
+/** Stored in shift_closes.summary_json so the accept can be undone and rejects restored. */
+interface CloseRecord { accepted: { table: AuditTable; id: string }[]; rejected: (AuditItem & { correctionId: string })[] }
+
+const voidedIds = (table: AuditTable) => new Set(db.select({ id: corrections.target_id }).from(corrections)
+	.where(and(eq(corrections.kind, 'void'), eq(corrections.target_table, table), isNull(corrections.deleted_at))).all().map((c) => c.id));
+
+/** What one Field phone did for one menu that Main has received and not yet accepted or rejected. Payments and delivery marks: any menu. */
+export function shiftSummary(fieldId: string, menuId: string): ShiftSummary {
 	const items = db.select({ id: menu_items.id, name: dishes.name, qty: allocations.qty }).from(menu_items)
 		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
 		.leftJoin(allocations, and(eq(allocations.menu_item_id, menu_items.id), eq(allocations.field_id, fieldId), isNull(allocations.deleted_at)))
 		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at))).all();
+	const vo = voidedIds('orders'), vp = voidedIds('payments'), ve = voidedIds('delivery_events');
+	const names = new Map(db.select().from(customers).all().map((c) => [c.id, c.name]));
+	const labels = new Map(db.select().from(devices).all().map((d) => [d.id, d.label]));
+	const me = getSetting('device_id');
 	const walkins = db.select().from(orders).where(and(eq(orders.origin_device_id, fieldId), eq(orders.menu_id, menuId), eq(orders.source, 'walkin'), isNull(orders.deleted_at))).all()
-		.filter((o) => o.status !== 'cancelled' && (!pendingOnly || !o.audited_at));
+		.filter((o) => o.status !== 'cancelled' && !o.audited_at && !vo.has(o.id));
 	const lines = walkins.length ? db.select().from(order_lines).where(and(inArray(order_lines.order_id, walkins.map((o) => o.id)), isNull(order_lines.deleted_at))).all() : [];
-	const pays = db.select().from(payments).where(and(eq(payments.origin_device_id, fieldId), isNull(payments.deleted_at))).all().filter((p) => !pendingOnly || !p.audited_at);
+	const allPays = db.select().from(payments).where(isNull(payments.deleted_at)).all().filter((p) => !vp.has(p.id));
+	const pays = allPays.filter((p) => p.origin_device_id === fieldId && !p.audited_at);
+	const allEvents = db.select().from(delivery_events).where(isNull(delivery_events.deleted_at)).all().filter((e) => !ve.has(e.id));
+	const events = allEvents.filter((e) => e.field_id === fieldId && !e.audited_at);
+	const orderNo = new Map(db.select({ id: orders.id, number: orders.number, customer: orders.customer_id }).from(orders).all().map((o) => [o.id, o]));
+	// Same order collected/delivered by another Field phone (Main's own rows are not duplicates).
+	const other = (rows: { order: string | null; by: string }[], orderId: string | null) => {
+		const by = rows.filter((r) => r.order && r.order === orderId && r.by !== fieldId && labels.has(r.by) && r.by !== me).map((r) => labels.get(r.by)!);
+		return by.length ? [...new Set(by)].join(', ') : null;
+	};
+	const total = (orderId: string) => lines.filter((l) => l.order_id === orderId).reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0);
 	const soldBy = new Map<string, number>();
 	for (const l of lines) soldBy.set(l.menu_item_id, (soldBy.get(l.menu_item_id) ?? 0) + (l.filled_qty ?? l.qty));
 	const byMethod = Object.fromEntries(METHODS.map((m) => [m.value, 0])) as Record<Method, number>;
 	for (const p of pays) byMethod[p.method] += p.amount;
+	const method = (m: Method) => METHODS.find((x) => x.value === m)?.label ?? m;
 	return {
 		items: items.map((i) => ({ menuItemId: i.id, name: i.name, allocated: i.qty ?? 0, sold: soldBy.get(i.id) ?? 0, unsold: Math.max(0, (i.qty ?? 0) - (soldBy.get(i.id) ?? 0)) })),
 		salesValue: lines.reduce((t, l) => t + (l.filled_qty ?? l.qty) * l.unit_price, 0),
 		byMethod,
 		collected: pays.reduce((t, p) => t + p.amount, 0),
-		deliveries: db.select().from(delivery_events).where(eq(delivery_events.field_id, fieldId)).all().length,
-		orderIds: walkins.map((o) => o.id),
-		paymentIds: pays.map((p) => p.id),
+		pending: [
+			...walkins.map((o): AuditItem => ({ table: 'orders', id: o.id, label: `Sale ${o.number} · ${names.get(o.customer_id ?? '') ?? 'Walk-in'} · ${peso(total(o.id))}`, dupe: null })),
+			...pays.map((p): AuditItem => ({
+				table: 'payments', id: p.id, label: `Bayad ${p.number} · ${names.get(p.customer_id) ?? '?'} · ${peso(p.amount)} ${method(p.method)}${p.order_id ? ` for ${orderNo.get(p.order_id)?.number ?? '?'}` : ''}`,
+				dupe: other(allPays.map((x) => ({ order: x.order_id, by: x.origin_device_id })), p.order_id),
+			})),
+			...events.map((e): AuditItem => {
+				const o = orderNo.get(e.order_id);
+				return { table: 'delivery_events', id: e.id, label: `Delivered ${o?.number ?? '?'} · ${names.get(o?.customer ?? '') ?? '?'}`, dupe: other(allEvents.map((x) => ({ order: x.order_id, by: x.field_id })), e.order_id) };
+			}),
+		],
 	};
 }
 
@@ -51,7 +84,7 @@ export function adoptCustomer(fieldCustomerId: string): void {
 	if (!c) throw new Error('Customer not found');
 	const id = db.transaction((tx) => {
 		const s = stampNew(tx);
-		tx.insert(customers).values({ ...s, name: c.name, name_normalized: c.name_normalized }).run();
+		tx.insert(customers).values({ ...s, name: c.name, name_normalized: c.name_normalized, address: c.address, phone: c.phone }).run();
 		return s.id;
 	});
 	mergeCustomers(fieldCustomerId, id);
@@ -59,14 +92,66 @@ export function adoptCustomer(fieldCustomerId: string): void {
 
 export const mergeInto = mergeCustomers;
 
-/** Accept: marks the rows audited (Main-local) and writes the shift close (synced, Main-owned). */
-export function acceptShift(fieldId: string, menuId: string): void {
+const tables = { orders, payments, delivery_events } as const;
+const setAudited = (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], table: AuditTable, ids: string[], at: string | null) => {
+	if (!ids.length) return;
+	const t = tables[table];
+	tx.update(t).set({ audited_at: at }).where(inArray(t.id, ids)).run();
+};
+
+/**
+ * Accept: rows in `keep` count (audited_at, Main-local); every other pending row is rejected with a void correction (synced).
+ * Names in `adopt` become Main customers. One shift close records it all so it can be undone.
+ */
+export function acceptShift(fieldId: string, menuId: string, keep: Set<string>, adopt: string[]): void {
 	const s = shiftSummary(fieldId, menuId);
 	const at = nowIso();
 	db.transaction((tx) => {
-		if (s.orderIds.length) tx.update(orders).set({ audited_at: at }).where(inArray(orders.id, s.orderIds)).run();
-		if (s.paymentIds.length) tx.update(payments).set({ audited_at: at }).where(inArray(payments.id, s.paymentIds)).run();
-		tx.insert(shift_closes).values({ ...stampNew(tx), field_id: fieldId, menu_id: menuId, summary_json: JSON.stringify(s), accepted_at: at }).run();
+		const rec: CloseRecord = { accepted: [], rejected: [] };
+		for (const it of s.pending) {
+			if (keep.has(it.id)) { rec.accepted.push({ table: it.table, id: it.id }); continue; }
+			const c = stampNew(tx);
+			tx.insert(corrections).values({ ...c, target_table: it.table, target_id: it.id, kind: 'void', amount: null, into_id: null, effective_at: null, reason: 'Rejected in audit' }).run();
+			rec.rejected.push({ ...it, correctionId: c.id });
+		}
+		for (const t of Object.keys(tables) as AuditTable[]) setAudited(tx, t, rec.accepted.filter((a) => a.table === t).map((a) => a.id), at);
+		const { pending: _p, ...totals } = s;
+		tx.insert(shift_closes).values({ ...stampNew(tx), field_id: fieldId, menu_id: menuId, summary_json: JSON.stringify({ ...totals, ...rec }), accepted_at: at }).run();
+	});
+	for (const id of adopt) adoptCustomer(id);
+}
+
+const recordOf = (json: string): CloseRecord => {
+	const r = JSON.parse(json) as Partial<CloseRecord>;
+	return { accepted: r.accepted ?? [], rejected: r.rejected ?? [] };
+};
+
+/** Rejected items of a close that are still rejected (not restored). */
+export function rejectedOf(summaryJson: string) {
+	const live = new Set(db.select({ id: corrections.id }).from(corrections).where(isNull(corrections.deleted_at)).all().map((c) => c.id));
+	return recordOf(summaryJson).rejected.filter((r) => live.has(r.correctionId));
+}
+
+/** Restore one rejected item: its void goes away and it counts as accepted. */
+export function restoreRejected(correctionId: string, table: AuditTable, id: string): void {
+	db.transaction((tx) => {
+		tx.update(corrections).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(corrections.id, correctionId)).run();
+		setAudited(tx, table, [id], nowIso());
+	});
+}
+
+/** Undo accept: everything in that close goes back to pending (voids removed, audited_at cleared). Adopted names stay. */
+export function undoAccept(closeId: string): void {
+	const close = db.select().from(shift_closes).where(eq(shift_closes.id, closeId)).get();
+	if (!close) throw new Error('Not found');
+	const rec = recordOf(close.summary_json);
+	db.transaction((tx) => {
+		const ids = rec.rejected.map((r) => r.correctionId);
+		// One row per update: each synced change needs its own seq.
+		for (const id of ids) tx.update(corrections).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(and(eq(corrections.id, id), isNull(corrections.deleted_at))).run();
+		const all = [...rec.accepted, ...rec.rejected];
+		for (const t of Object.keys(tables) as AuditTable[]) setAudited(tx, t, all.filter((a) => a.table === t).map((a) => a.id), null);
+		tx.update(shift_closes).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(shift_closes.id, closeId)).run();
 	});
 }
 

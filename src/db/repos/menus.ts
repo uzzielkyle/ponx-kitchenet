@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
-import { db } from '../client';
+import { db, type DB, type Tx } from '../client';
 import { categories, dishes, menu_items, menus } from '../schema';
 import { stampNew, stampUpdate, nowIso } from './stamp';
 import { MAX_HIGHLIGHTS, type Aspect, type LayoutItem } from '../../domain/layout/index.ts';
@@ -9,6 +9,23 @@ export type MenuItem = typeof menu_items.$inferSelect;
 
 export const menusQuery = () =>
 	db.select().from(menus).where(isNull(menus.deleted_at)).orderBy(desc(menus.delivery_date));
+
+/** End day: a closed menu takes no new orders, order edits, or item/price changes (bayad and Field syncs still land). */
+export function assertOpen(tx: DB | Tx, menuId: string): void {
+	if (tx.select().from(menus).where(eq(menus.id, menuId)).get()?.status === 'closed') throw new Error('This day is closed (End day). Reopen it in Day summary to change it.');
+}
+const assertItemOpen = (tx: DB | Tx, itemId: string) => {
+	const it = tx.select().from(menu_items).where(eq(menu_items.id, itemId)).get();
+	if (it) assertOpen(tx, it.menu_id);
+};
+
+export const closeMenu = (id: string) => updateMenu(id, { status: 'closed' });
+
+/** Reopen after End day: back to "Cooked count set" if counts exist, else "Posted". */
+export function reopenMenu(id: string): void {
+	const cooked = db.select().from(menu_items).where(and(eq(menu_items.menu_id, id), isNull(menu_items.deleted_at))).all().some((i) => i.capacity !== null);
+	updateMenu(id, { status: cooked ? 'capacity_set' : 'posted' });
+}
 
 export function getMenu(id: string): Menu | undefined {
 	return db.select().from(menus).where(eq(menus.id, id)).get();
@@ -67,6 +84,7 @@ export function deleteMenu(id: string): void {
 /** Adds a dish at its default price; re-adding a dish already on the menu is a no-op. */
 export function addDishToMenu(menuId: string, dishId: string): void {
 	db.transaction((tx) => {
+		assertOpen(tx, menuId);
 		const live = tx.select().from(menu_items).where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at))).all();
 		if (live.some((i) => i.dish_id === dishId)) return;
 		const dish = tx.select().from(dishes).where(eq(dishes.id, dishId)).get();
@@ -79,16 +97,16 @@ export function addDishToMenu(menuId: string, dishId: string): void {
 }
 
 export function removeMenuItem(itemId: string): void {
-	db.transaction((tx) => tx.update(menu_items).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run());
+	db.transaction((tx) => { assertItemOpen(tx, itemId); tx.update(menu_items).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run(); });
 }
 
 export function restoreMenuItem(itemId: string): void {
-	db.transaction((tx) => tx.update(menu_items).set({ deleted_at: null, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run());
+	db.transaction((tx) => { assertItemOpen(tx, itemId); tx.update(menu_items).set({ deleted_at: null, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run(); });
 }
 
 export function setItemPrice(itemId: string, price: number): void {
 	if (!Number.isInteger(price) || price < 0) throw new Error('Price must be zero or more');
-	db.transaction((tx) => tx.update(menu_items).set({ price, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run());
+	db.transaction((tx) => { assertItemOpen(tx, itemId); tx.update(menu_items).set({ price, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run(); });
 }
 
 /** Toggles Highlight; refuses a 4th (instructions §5.2: max 3). */
@@ -96,6 +114,7 @@ export function toggleHighlight(itemId: string): void {
 	db.transaction((tx) => {
 		const it = tx.select().from(menu_items).where(eq(menu_items.id, itemId)).get();
 		if (!it) return;
+		assertOpen(tx, it.menu_id);
 		if (!it.is_highlight) {
 			const count = tx.select().from(menu_items)
 				.where(and(eq(menu_items.menu_id, it.menu_id), eq(menu_items.is_highlight, true), isNull(menu_items.deleted_at))).all().length;

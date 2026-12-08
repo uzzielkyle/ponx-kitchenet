@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ChevronRight, DatabaseBackup, KeyRound, LayoutGrid, Upload } from 'lucide-react-native';
 import { ResetPhone } from '@/ui/ResetPhone';
 import { LogoPicker } from '@/ui/LogoPicker';
+import { PayQrSettings } from '@/ui/PayQr';
 import { useBrand } from '@/state/brand';
 import { COLLAGE_DEFAULTS } from '@/domain/caption/collageText';
 import { Screen } from '@/ui/Screen';
@@ -104,6 +105,8 @@ export default function Settings() {
 			<Field label="Dish line" value={tpl.item} onChangeText={(item) => setTpl({ ...tpl, item })} />
 			<Field label="Closing" value={tpl.footer} onChangeText={(footer) => setTpl({ ...tpl, footer })} multiline />
 
+			<SectionTitle>Payment QR codes</SectionTitle>
+			<PayQrSettings />
 			<SectionTitle>Backup</SectionTitle>
 			<Txt variant="caption" className="text-muted">Last backup: {s0.last_backup_at ?? 'never'}. Without a backup, a lost phone loses everything.</Txt>
 			{zipSupported ? (

@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, ne, notInArray } from 'drizzle-orm';
 import { db } from '../client';
-import { allocations, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
+import { allocations, corrections, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
 import { stampNew, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
@@ -30,7 +30,7 @@ export const myPaymentsQuery = (fieldId: string) =>
 	db.select({ payment: payments, customer: customers.name }).from(payments).leftJoin(customers, eq(customers.id, payments.customer_id))
 		.where(and(eq(payments.origin_device_id, fieldId), isNull(payments.deleted_at))).orderBy(desc(payments.paid_at));
 
-/** Main orders assigned here (read-only copies) with lines and customer. */
+/** Main online orders on this phone (read-only copies; every Field phone gets all) with lines and customer. */
 export const deliveriesQuery = (mainId: string) =>
 	db.select({ order: orders, line: order_lines, customer: customers.name, address: customers.address, phone: customers.phone, item: dishes.name }).from(orders)
 		.leftJoin(order_lines, and(eq(order_lines.order_id, orders.id), isNull(order_lines.deleted_at)))
@@ -40,7 +40,9 @@ export const deliveriesQuery = (mainId: string) =>
 		.where(and(eq(orders.origin_device_id, mainId), eq(orders.source, 'online'), ne(orders.status, 'cancelled'), isNull(orders.deleted_at)))
 		.orderBy(orders.received_at);
 
-export const deliveryEventsQuery = () => db.select().from(delivery_events).where(isNull(delivery_events.deleted_at));
+/** Delivery marks, minus the ones Main rejected in Audit (void correction). */
+export const deliveryEventsQuery = () => db.select().from(delivery_events).where(and(isNull(delivery_events.deleted_at), notInArray(delivery_events.id,
+	db.select({ id: corrections.target_id }).from(corrections).where(and(eq(corrections.kind, 'void'), eq(corrections.target_table, 'delivery_events'), isNull(corrections.deleted_at))))));
 
 export type PayMode = 'paid' | 'partial' | 'utang';
 export interface SaleInput {

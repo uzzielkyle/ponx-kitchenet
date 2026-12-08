@@ -1,0 +1,1 @@
+ALTER TABLE `delivery_events` ADD `audited_at` text;

@@ -7,6 +7,7 @@ import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
 import { Card, Choices, EmptyState, Field } from '@/ui/bits';
 import { useField } from '@/ui/useField';
+import { usePayQr } from '@/ui/PayQr';
 import { useSnack } from '@/ui/snackbar';
 import { collect, deliveriesQuery, deliveryEventsQuery, markDelivered } from '@/db/repos/field';
 import { METHODS, type Method } from '@/db/repos/payments';
@@ -18,25 +19,27 @@ import { notify } from '@/platform/dialog';
 import { toManilaInput } from '@/domain/dates';
 
 export default function Deliveries() {
-	const { mainId, pays } = useField();
+	const { mainId, pays, today, locked } = useField(true);
 	const { data: rows } = useLiveQuery(deliveriesQuery(mainId));
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
 	const show = useSnack((s) => s.show);
 	const [open, setOpen] = useState<string | null>(null);
 	const [amt, setAmt] = useState('');
 	const [method, setMethod] = useState<Method>('cash');
+	const qr = usePayQr(setMethod);
 	const snap = balanceSnapshot();
 
 	const orders = useMemo(() => {
 		const m = new Map<string, { id: string; number: string; customerId: string | null; customer: string; address: string | null; phone: string | null; lines: string[]; amount: number }>();
 		for (const r of rows) {
+			if (r.order.menu_id !== today?.id) continue;
 			const o = m.get(r.order.id) ?? { id: r.order.id, number: r.order.number, customerId: r.order.customer_id, customer: r.customer ?? '—', address: r.address, phone: r.phone, lines: [], amount: 0 };
 			if (r.line && r.item) o.lines.push(`${r.line.filled_qty ?? r.line.qty} × ${r.item}`);
 			if (r.line) o.amount += lineCharge(r.line);
 			m.set(r.order.id, o);
 		}
 		return [...m.values()];
-	}, [rows]);
+	}, [rows, today]);
 	const delivered = new Set(events.map((e) => e.order_id));
 	/** Previous balance (Main's, at last sync, without these deliveries) − what this phone collected since Main got it. */
 	const prev = (cid: string | null) => {
@@ -55,9 +58,10 @@ export default function Deliveries() {
 		} catch (e) { notify((e as Error).message); }
 	};
 
-	if (!orders.length) return <Screen title="Deliveries"><EmptyState icon={Truck} text="No deliveries assigned to this phone. Sync to get new ones." /></Screen>;
+	if (!orders.length) return <Screen title="Deliveries"><EmptyState icon={Truck} text={today ? 'No deliveries for today. Sync to get new ones.' : 'No menu for today yet. Sync to get today’s deliveries.'} /></Screen>;
 	return (
 		<Screen title="Deliveries">
+			{locked ? <Txt className="text-warning-ink">Shift ended. Deliveries and bayad are locked until the next menu arrives.</Txt> : null}
 			{snap.at ? <Txt variant="caption" className="text-muted">Balances as of last sync {toManilaInput(snap.at).slice(11)}</Txt> : null}
 			{orders.map((o) => {
 				const d = due(o.customerId);
@@ -81,7 +85,8 @@ export default function Deliveries() {
 						{open === o.id ? (
 							<View className="gap-2">
 								<Field label="Amount collected" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" />
-								<Choices value={method} onChange={setMethod} options={METHODS} />
+								<Choices value={method} onChange={qr.pick} options={METHODS} />
+								{qr.sheet}
 								<View className="flex-row gap-2">
 									<Button className="flex-1" variant="secondary" label="Cancel" onPress={() => setOpen(null)} />
 									<Button className="flex-1" label="Save bayad" onPress={() => save(o)} />
@@ -89,8 +94,8 @@ export default function Deliveries() {
 							</View>
 						) : (
 							<View className="flex-row gap-2">
-								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 ? 'Fully paid' : 'Collect'} disabled={!o.customerId || d <= 0} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
-								<Button className="flex-1" variant={done ? 'tertiary' : 'secondary'} icon={done ? Check : Truck} label={done ? 'Delivered' : 'Mark delivered'} disabled={done} onPress={() => markDelivered(o.id)} />
+								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 ? 'Fully paid' : 'Collect'} disabled={locked || !o.customerId || d <= 0} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
+								<Button className="flex-1" variant={done ? 'tertiary' : 'secondary'} icon={done ? Check : Truck} label={done ? 'Delivered' : 'Mark delivered'} disabled={locked || done} onPress={() => markDelivered(o.id)} />
 							</View>
 						)}
 					</Card>

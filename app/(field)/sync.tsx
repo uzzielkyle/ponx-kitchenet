@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { QrCode, RefreshCw, Wifi } from 'lucide-react-native';
+import { PayQrSettings } from '@/ui/PayQr';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -117,6 +118,8 @@ export default function FieldSync() {
 				</View>
 			)}
 
+			<SectionTitle>Payment QR codes</SectionTitle>
+			<PayQrSettings />
 			<SectionTitle>This phone</SectionTitle>
 			<Txt className="text-muted">{getSetting('device_label')} · {getSetting('device_prefix')} · {getSetting('business_name')}</Txt>
 			<ResetPhone warning="Erases this Field phone. Anything not yet synced to Main is lost. Sync first." />

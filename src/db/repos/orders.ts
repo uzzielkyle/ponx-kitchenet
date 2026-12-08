@@ -4,6 +4,7 @@ import { allocations, customers, dishes, menu_items, order_lines, orders } from 
 import { stampNew, stampUpdate, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
+import { assertOpen } from './menus';
 import { allocate, type CapItem, type CapLine } from '../../domain/capacity/index.ts';
 
 export type Order = typeof orders.$inferSelect;
@@ -49,6 +50,7 @@ function validate(input: OrderInput) {
 export function createOrder(input: OrderInput): string {
 	validate(input);
 	const id = db.transaction((tx) => {
+		assertOpen(tx, input.menuId);
 		const prefix = getSetting('device_prefix', tx) ?? 'M';
 		const s = stampNew(tx);
 		tx.insert(orders).values({
@@ -66,6 +68,7 @@ export function createOrder(input: OrderInput): string {
 export function updateOrder(id: string, input: OrderInput): void {
 	validate(input);
 	db.transaction((tx) => {
+		assertOpen(tx, input.menuId);
 		tx.update(orders).set({
 			customer_id: findOrCreateCustomer(tx, input.customerName), received_at: input.receivedAt,
 			note: input.note.trim() || null, assigned_field_id: input.assignedFieldId, ...stampUpdate(tx),

@@ -14,6 +14,7 @@ export function useLedger() {
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
 	return useMemo(() => {
 		const input = toLedgerInput(rows, pays.map((p) => p.payment), corr, cust, new Set(events.map((e) => e.order_id)));
-		return { ledgers: buildLedgers(input), customers: new Map(cust.map((c) => [c.id, c])), payments: pays, corrections: corr, input };
+		const menuOf = new Map(rows.map((r) => [r.order.id, r.order.menu_id]));
+		return { ledgers: buildLedgers(input), menuOf, customers: new Map(cust.map((c) => [c.id, c])), payments: pays, corrections: corr, input };
 	}, [rows, pays, corr, cust, events]);
 }

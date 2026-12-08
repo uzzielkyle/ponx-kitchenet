@@ -2,22 +2,26 @@ import { View } from 'react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Card, SectionTitle } from '@/ui/bits';
+import { Button } from '@/ui/Button';
+import { confirm } from '@/platform/dialog';
 import { MenuPicker } from '@/ui/MenuPicker';
-import { useField } from '@/ui/useField';
+import { endShift, useField } from '@/ui/useField';
 import { METHODS } from '@/db/repos/payments';
 import { peso } from '@/domain/money';
 import { todayManila, toManilaInput } from '@/domain/dates';
 
 /** End-of-shift numbers for this phone. Main audits the same figures after sync. */
 export default function Summary() {
-	const { menus, menu, rows, sold, pays } = useField();
+	const { menus, menu, rows, sold, pays, today: todayMenu, locked } = useField();
+	const end = async () => { if (todayMenu && (await confirm('End shift?', 'Sell, Deliver and Collect lock until the next menu arrives. Sync stays open.', 'End shift'))) endShift(todayMenu.id); };
 	const today = todayManila();
 	const todays = pays.filter((p) => toManilaInput(p.payment.paid_at).slice(0, 10) === today);
 	const byMethod = METHODS.map((m) => ({ ...m, total: todays.filter((p) => p.payment.method === m.value).reduce((t, p) => t + p.payment.amount, 0) }));
 	const collected = byMethod.reduce((t, m) => t + m.total, 0);
 	const salesValue = sold.filter((s) => s.order.menu_id === menu?.id).reduce((t, s) => t + (s.line.filled_qty ?? s.line.qty) * s.line.unit_price, 0);
 	return (
-		<Screen title="Summary">
+		<Screen title="Summary" footer={todayMenu && !locked ? <Button variant="secondary" label="End shift" onPress={end} /> : undefined}>
+			{locked ? <Txt className="text-warning-ink">Shift ended. Sync so Main can audit.</Txt> : null}
 			<MenuPicker menus={menus} current={menu} />
 			<SectionTitle>Servings</SectionTitle>
 			{rows.map((r) => (
