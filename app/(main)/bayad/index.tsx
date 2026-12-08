@@ -13,8 +13,12 @@ import { menusQuery, type Menu } from '@/db/repos/menus';
 import type { OrderPath } from '../orders/index';
 import { fieldDevicesQuery } from '@/db/repos/capacity';
 import { getSetting } from '@/db/repos/settings';
-
-interface Row { key: string; at: string; who: string; amount: number; detail: string; kind: 'bayad' | 'utang'; voided: boolean; credit?: boolean; open: () => void }
+import { groupOrders, orderRowsQuery, setOrderStatus } from '@/db/repos/orders';
+import { deliveryEventsQuery } from '@/db/repos/field';
+import { discardPayments } from '@/db/repos/undo';
+import { lineCharge } from '@/domain/ledger';
+import { bentaLedger } from '@/domain/ledger/benta';
+import { BentaLedger, type LedgerItem } from '@/ui/BentaLedger';
 
 /** Benta tab: the active menu's day only (decided 2026-12-08). Other days: Menu → Day summary. */
 export default function Benta() {
@@ -24,9 +28,9 @@ export default function Benta() {
 	return <Screen title={`Benta · ${shortDate(menu.delivery_date)}`}><BentaBody menu={menu} bayadPath="/(main)/bayad/[id]" orderPath="/(main)/orders/[id]" /></Screen>;
 }
 
-/** One day's money in time order: each bayad received that day and each delivered order of the menu left (partly) unpaid. */
+/** One day as a numbered ledger: walk-ins, deliveries, bayad and credit from every phone, with the day's totals. */
 export function BentaBody({ menu, bayadPath, orderPath }: { menu: Menu; bayadPath: '/(main)/bayad/[id]' | '/(main)/menu/bayad/[id]'; orderPath: OrderPath }) {
-	const { payments, corrections, menuOf, ledgers, input, customers } = useLedger();
+	const { payments, corrections, menuOf, ledgers } = useLedger();
 	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const pm = usePayMethods();
 	const me = getSetting('device_id');
@@ -35,30 +39,52 @@ export function BentaBody({ menu, bayadPath, orderPath }: { menu: Menu; bayadPat
 
 	// The day's bayad (same rule as Day summary): money that came in that day, whichever order it paid (decided 2026-12-08).
 	const pays = payments.filter(({ payment: p }) => toManilaInput(p.paid_at).slice(0, 10) === menu.delivery_date);
-	const orderById = new Map(input.orders.map((o) => [o.id, o]));
 	const all = [...ledgers.values()];
 	const toCredit = (pid: string) => all.reduce((t, l) => t + (l.toCredit.get(pid) ?? 0), 0);
-	const rows: Row[] = [
-		...pays.map(({ payment: p, customer }): Row => ({
-			key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', voided: voided.has(p.id), credit: p.method === 'credit',
-			detail: `${p.number} · ${pm.label(p.method)} · ${phone(p.origin_device_id)}${toCredit(p.id) ? ` · ${peso(toCredit(p.id))} to credit` : ''}`,
-			open: () => router.push({ pathname: bayadPath, params: { id: p.id } }),
-		})),
-		...[...ledgers.values()].flatMap((l) => [...l.orders].filter(([oid, o]) => menuOf.get(oid) === menu.id && o.charge > o.paid).map(([oid, o]): Row => {
-			const ord = orderById.get(oid);
-			return {
-				key: oid, at: ord?.at ?? '', who: customers.get(l.customerId)?.name ?? '?', amount: o.charge - o.paid, kind: 'utang', voided: false,
-				detail: `${ord?.number ?? ''} · ${o.paid ? `partly paid, ${peso(o.paid)} in` : 'not paid'}`,
-				open: () => router.push({ pathname: orderPath, params: { id: oid, menuId: menu.id } }),
-			};
-		})),
-	].sort((a, b) => a.at.localeCompare(b.at));
+	// Ledger (decided 2026-12-08): every phone's lines for the day; Main undoes its own, Field lines are rejected in Audit.
+	const { data: orderRows } = useLiveQuery(orderRowsQuery(menu.id), [menu.id]);
+	const { data: events } = useLiveQuery(deliveryEventsQuery());
+	const menuOrders = groupOrders(orderRows).filter((o) => o.order.status !== 'cancelled');
+	const total = (o: (typeof menuOrders)[number]) => o.lines.reduce((t, l) => t + lineCharge(l), 0);
+	const payOf = (oid: string) => all.find((l) => l.orders.has(oid))?.orders.get(oid);
+	const evOf = new Map(events.map((e) => [e.order_id, e]));
+	const live = pays.filter(({ payment: p }) => !voided.has(p.id));
+	const lines = bentaLedger(
+		menuOrders.filter((o) => o.order.source === 'walkin').map((o) => ({ id: o.order.id, number: o.order.number, device: o.order.origin_device_id, at: o.order.received_at, customer: o.customer, total: total(o) })),
+		menuOrders.filter((o) => o.order.source === 'online' && (o.order.status === 'delivered' || evOf.has(o.order.id))).map((o) => {
+			const e = o.order.status === 'delivered' ? undefined : evOf.get(o.order.id);
+			return { id: e?.id ?? o.order.id, orderId: o.order.id, number: o.order.number, device: e?.field_id ?? me ?? '', at: e?.at ?? o.order.updated_at, customer: o.customer, total: total(o) };
+		}),
+		live.map(({ payment: p, customer }) => ({ id: p.id, number: p.number, device: p.origin_device_id, at: p.paid_at, customer: customer ?? '?', amount: p.amount, method: p.method, orderId: p.order_id, toCredit: toCredit(p.id) })),
+	);
+	const fieldLock = (d: string) => `From ${phone(d)}'s phone. Main does not undo it; reject it in Audit instead.`;
+	const openOrder = (id: string) => ({ label: 'Open order', run: () => router.push({ pathname: orderPath, params: { id, menuId: menu.id } }) });
+	const items: LedgerItem[] = lines.map((l): LedgerItem => {
+		const by = phone(l.device);
+		if (l.kind === 'walkin') {
+			const due = Math.max(0, l.amount - (payOf(l.key)?.paid ?? 0));
+			return { line: l, sub: `${l.walkin.number} · ${by} · ${due ? `utang ${peso(due)}` : 'paid'}`, tone: due ? 'due' : 'ok',
+				details: [`Walk-in sale ${l.walkin.number} by ${by}`, ...l.paidAtSale.map((p) => `Paid ${peso(p.amount)} · ${pm.label(p.method)}`)], lock: fieldLock(l.device), open: openOrder(l.key) };
+		}
+		if (l.kind === 'delivery') {
+			const due = Math.max(0, l.amount - (payOf(l.delivery.orderId)?.paid ?? 0));
+			const mine = l.device === me;
+			return { line: l, sub: `${l.delivery.number} · delivered by ${by} · ${due ? `not paid ${peso(due)}` : 'paid'}`, tone: due ? 'due' : 'ok',
+				details: [`Pre-order ${l.delivery.number}`], open: openOrder(l.delivery.orderId),
+				undo: mine ? { what: `The delivered mark on ${l.delivery.number} (the order goes back to not delivered)`, run: () => setOrderStatus(l.delivery.orderId, 'open') } : undefined,
+				lock: mine ? undefined : fieldLock(l.device) };
+		}
+		const mine = l.device === me;
+		return { line: l, sub: `${l.pay.number} · ${pm.label(l.pay.method)} · ${by}${l.pay.toCredit && l.kind === 'bayad' ? ` · ${peso(l.pay.toCredit)} to credit` : ''}`, tone: l.pay.method === 'credit' ? 'muted' : 'ok',
+			details: [l.pay.method === 'credit' ? 'Paid from credit: not new money' : `Bayad ${l.pay.number}`], open: { label: 'Open bayad', run: () => router.push({ pathname: bayadPath, params: { id: l.key } }) },
+			undo: mine ? { what: `Bayad ${l.pay.number} · ${peso(l.amount)}`, run: () => discardPayments([l.key]) } : undefined, lock: mine ? undefined : fieldLock(l.device) };
+	});
 
 	const counted = pays.filter(({ payment: p }) => !voided.has(p.id) && p.method !== 'credit').map((x) => x.payment); // credit used is not money in
 	const byMethod = new Map<string, number>();
 	for (const p of counted) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
 	const collected = counted.reduce((t, p) => t + p.amount, 0);
-	const utang = rows.filter((r) => r.kind === 'utang').reduce((t, r) => t + r.amount, 0);
+	const utang = all.flatMap((l) => [...l.orders]).filter(([oid]) => menuOf.get(oid) === menu.id).reduce((t, [, o]) => t + Math.max(0, o.charge - o.paid), 0);
 	const intoCredit = counted.reduce((t, p) => t + toCredit(p.id), 0);
 	// This menu's orders paid with money that came in before them (advance or opening credit).
 	const creditUsed = all.flatMap((l) => l.allocs).filter((a) => a.credit && menuOf.get(a.orderId) === menu.id).reduce((t, a) => t + a.amount, 0);
@@ -72,16 +98,8 @@ export function BentaBody({ menu, bayadPath, orderPath }: { menu: Menu; bayadPat
 				{creditUsed ? <View className="flex-row justify-between"><Txt>Paid from credit</Txt><Money>{peso(creditUsed)}</Money></View> : null}
 				<View className="flex-row justify-between"><Txt variant="heading">Utang added</Txt><Money className="text-danger-ink">{peso(utang)}</Money></View>
 			</Card>
-			{rows.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet for this menu. Bayad and unpaid deliveries show here." /> : null}
-			{rows.map((r) => (
-				<Card key={r.key} onPress={r.open} className="p-3">
-					<View className="flex-row justify-between items-center gap-2">
-						<Txt variant="heading" className={`flex-1 ${r.voided ? 'line-through text-muted' : ''}`} numberOfLines={1}>{r.who}</Txt>
-						<Money className={r.kind === 'utang' ? 'text-danger-ink' : r.credit ? 'text-muted' : 'text-success-ink'}>{r.kind === 'utang' ? `utang ${peso(r.amount)}` : r.credit ? `${peso(r.amount)} from credit` : `+${peso(r.amount)}`}</Money>
-					</View>
-					<Txt variant="caption" className="text-muted">{toManilaInput(r.at).slice(11)} · {r.detail}{r.voided ? ' · Voided' : ''}</Txt>
-				</Card>
-			))}
+			{items.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet for this day." /> : <Txt variant="caption" className="text-muted">Tap a line to see it or undo it.</Txt>}
+			<BentaLedger items={items} />
 		</>
 	);
 }

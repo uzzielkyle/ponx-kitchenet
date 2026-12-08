@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../client';
-import { order_lines, orders, payments } from '../schema';
+import { delivery_events, order_lines, orders, payments } from '../schema';
 import { getSetting } from './settings';
 import { nowIso, stampUpdate } from './stamp';
 
@@ -31,5 +31,15 @@ export function discardPayments(ids: string[]): void {
 			if (p.origin_device_id !== me) throw new Error('Only the phone that saved this bayad can undo it');
 			tx.update(payments).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(payments.id, p.id)).run();
 		}
+	});
+}
+
+/** Field: take back this phone's own "delivered" mark (the order is open again). */
+export function discardDelivery(eventId: string): void {
+	db.transaction((tx) => {
+		const e = tx.select().from(delivery_events).where(eq(delivery_events.id, eventId)).get();
+		if (!e || e.deleted_at) return;
+		if (e.origin_device_id !== getSetting('device_id', tx)) throw new Error('Only the phone that marked it can undo it');
+		tx.update(delivery_events).set({ deleted_at: nowIso(), ...stampUpdate(tx) }).where(eq(delivery_events.id, eventId)).run();
 	});
 }

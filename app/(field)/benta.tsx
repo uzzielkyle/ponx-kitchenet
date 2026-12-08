@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useLiveQuery } from '@/ui/useLive';
-import { HandCoins, Undo2 } from 'lucide-react-native';
+import { HandCoins } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Money, Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -11,15 +11,14 @@ import { deliveriesQuery, deliveryEventsQuery } from '@/db/repos/field';
 import { lineCharge } from '@/domain/ledger';
 import { peso } from '@/domain/money';
 import { todayManila, toManilaInput } from '@/domain/dates';
-import { confirm, notify } from '@/platform/dialog';
-import { useSnack } from '@/ui/snackbar';
-import { discardOrder } from '@/db/repos/undo';
+import { confirm } from '@/platform/dialog';
+import { discardDelivery, discardOrder, discardPayments } from '@/db/repos/undo';
+import { BentaLedger, type LedgerItem } from '@/ui/BentaLedger';
+import { bentaLedger } from '@/domain/ledger/benta';
+import { fieldBalances } from '@/ui/useFieldBalances';
 
-interface Row { key: string; at: string; who: string; amount: number; detail: string; kind: 'bayad' | 'utang' }
-
-/** Field Benta: this phone's money today — each bayad it collected and each sale/delivery it left unpaid — then sold per dish and End shift. */
+/** Field Benta: this phone's day as a numbered ledger (walk-ins, deliveries, bayad, credit), totals, sold per dish, End shift. */
 export default function FieldBenta() {
-	const show = useSnack((x) => x.show);
 	const { fieldId, mainId, today, rows, sold, pays, locked } = useField(true);
 	const { data: pre } = useLiveQuery(deliveriesQuery(mainId));
 	const { data: events } = useLiveQuery(deliveryEventsQuery());
@@ -43,21 +42,48 @@ export default function FieldBenta() {
 		if (r.line) o.total += lineCharge(r.line);
 		mine.set(r.order.id, o);
 	}
-	const list: Row[] = [
-		...todays.map(({ payment: p, customer }): Row => ({ key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', detail: `${p.number} · ${p.method === 'credit' ? 'from credit, not collected money' : pm.label(p.method)}` })),
-		...[...mine].filter(([id, o]) => o.total > paidOn(id)).map(([id, o]): Row => ({
-			key: id, at: o.at, who: o.who, amount: o.total - paidOn(id), kind: 'utang', detail: `${o.number} · ${o.walkin ? 'sale' : 'delivered'}, not collected`,
-		})),
-	].sort((a, b) => a.at.localeCompare(b.at));
+	// Ledger (decided 2026-12-08): numbered lines; undo own lines until Main accepts them in Audit.
+	const audited = new Set(fieldBalances(pays).snap.audited ?? []);
+	const evOf = new Map(events.filter((e) => e.field_id === fieldId).map((e) => [e.order_id, e.id]));
+	const lines = bentaLedger(
+		[...mine].filter(([, o]) => o.walkin).map(([id, o]) => ({ id, number: o.number, device: fieldId, at: o.at, customer: o.who, total: o.total })),
+		[...mine].filter(([, o]) => !o.walkin).map(([id, o]) => ({ id: evOf.get(id) ?? id, orderId: id, number: o.number, device: fieldId, at: o.at, customer: o.who, total: o.total })),
+		todays.map(({ payment: p, customer }) => ({ id: p.id, number: p.number, device: fieldId, at: p.paid_at, customer: customer ?? '?', amount: p.amount, method: p.method, orderId: p.order_id })),
+	);
+	const payLabel = (m: string) => (m === 'credit' ? 'from credit (not money)' : pm.label(m));
+	const why = (ids: string[]) => (locked ? 'Shift ended: no more changes on this phone.' : ids.some((x) => audited.has(x)) ? 'Main already accepted this in Audit. Ask Mom to fix it there.' : null);
+	const items: LedgerItem[] = lines.map((l): LedgerItem => {
+		if (l.kind === 'walkin') {
+			const due = l.amount - paidOn(l.key);
+			const ids = [l.key, ...pays.filter((p) => p.payment.order_id === l.key).map((p) => p.payment.id)];
+			return {
+				line: l, sub: `${l.walkin.number} · ${l.paidAtSale.map((p) => payLabel(p.method)).join(' + ') || 'utang'}${due > 0 && l.paidAtSale.length ? ` · utang ${peso(due)}` : ''}`, tone: due > 0 ? 'due' : 'ok',
+				details: [`Sale ${l.walkin.number}`, ...l.paidAtSale.map((p) => `Paid ${peso(p.amount)} · ${payLabel(p.method)}`), ...(due > 0 ? [`Not collected: ${peso(due)}`] : [])],
+				undo: why(ids) ? undefined : { what: `The sale ${l.walkin.number} and its bayad`, run: () => discardOrder(l.key) }, lock: why(ids) ?? undefined,
+			};
+		}
+		if (l.kind === 'delivery') {
+			const due = l.amount - paidOn(l.delivery.orderId);
+			return {
+				line: l, sub: `${l.delivery.number} · delivered${due > 0 ? ` · not collected ${peso(due)}` : ' · paid'}`, tone: due > 0 ? 'due' : 'ok',
+				details: [`Pre-order ${l.delivery.number}, marked delivered by this phone`],
+				undo: why([l.key]) || l.key === l.delivery.orderId ? undefined : { what: `The delivered mark on ${l.delivery.number} (the order goes back to not delivered)`, run: () => discardDelivery(l.key) },
+				lock: why([l.key]) ?? undefined,
+			};
+		}
+		return {
+			line: l, sub: `${l.pay.number} · ${payLabel(l.pay.method)}${l.kind === 'credit' ? ' · added to credit' : ''}`, tone: l.pay.method === 'credit' ? 'muted' : 'ok',
+			details: [`Bayad ${l.pay.number}`],
+			undo: why([l.key]) ? undefined : { what: `Bayad ${l.pay.number} · ${peso(l.amount)}`, run: () => discardPayments([l.key]) }, lock: why([l.key]) ?? undefined,
+		};
+	});
 	const money = todays.filter((p) => p.payment.method !== 'credit'); // credit used is not money collected
 	const byMethod = new Map<string, number>();
 	for (const p of money) byMethod.set(p.payment.method, (byMethod.get(p.payment.method) ?? 0) + p.payment.amount);
 	const collected = money.reduce((t, p) => t + p.payment.amount, 0);
-	const utang = list.filter((r) => r.kind === 'utang').reduce((t, r) => t + r.amount, 0);
+	const utang = [...mine].reduce((t, [id, o]) => t + Math.max(0, o.total - paidOn(id)), 0);
 	const end = async () => { if (today && (await confirm('End shift?', 'Sell and Orders lock until the next menu arrives. Sync stays open.', 'End shift'))) endShift(today.id); };
 
-	// Newest walk-in sale of this phone today, for Undo (accidental taps; decided 2026-12-08).
-	const lastSale = [...mine].filter(([, o]) => o.walkin).map(([id, o]) => ({ id, ...o })).sort((a, b) => b.number.localeCompare(a.number))[0]; // numbers only go up on this phone
 
 	return (
 		<Screen title="Benta" footer={today && !locked ? <Button variant="secondary" label="End shift" onPress={end} /> : undefined}>
@@ -68,22 +94,8 @@ export default function FieldBenta() {
 				<View className="flex-row justify-between"><Txt variant="heading">Not collected</Txt><Money className="text-danger-ink">{peso(utang)}</Money></View>
 			</Card>
 			<Txt variant="caption" className="text-muted">Count the cash against “Cash”. Sync before handing over so Main can audit.</Txt>
-			{lastSale && !locked ? (
-				<Button variant="tertiary" icon={Undo2} label={`Undo last sale · ${lastSale.number}`} onPress={async () => {
-					if (!(await confirm('Undo this sale?', `${lastSale.number} · ${lastSale.who} · ${peso(lastSale.total)} will be deleted, with its bayad.`, 'Undo sale'))) return;
-					try { discardOrder(lastSale.id); show(`${lastSale.number} undone`); } catch (e) { notify((e as Error).message); }
-				}} />
-			) : null}
-			{list.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet today." /> : null}
-			{list.map((r) => (
-				<Card key={r.key} className="p-3">
-					<View className="flex-row justify-between items-center gap-2">
-						<Txt variant="heading" className="flex-1" numberOfLines={1}>{r.who}</Txt>
-						<Money className={r.kind === 'utang' ? 'text-danger-ink' : 'text-success-ink'}>{r.kind === 'utang' ? `utang ${peso(r.amount)}` : `+${peso(r.amount)}`}</Money>
-					</View>
-					<Txt variant="caption" className="text-muted">{toManilaInput(r.at).slice(11)} · {r.detail}</Txt>
-				</Card>
-			))}
+			{items.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet today." /> : <Txt variant="caption" className="text-muted">Tap a line to see it or undo it.</Txt>}
+			<BentaLedger items={items} />
 			{rows.some((r) => r.sold) ? <SectionTitle>Sold (walk-ins)</SectionTitle> : null}
 			{rows.filter((r) => r.sold).map((r) => (
 				<Card key={r.id} className="flex-row justify-between items-center p-3">

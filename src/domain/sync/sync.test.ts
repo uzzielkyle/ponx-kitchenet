@@ -224,3 +224,17 @@ test('a Field phone may change a Main pre-order with its own +/− lines, not a 
 	assert.ok(!main.get('order_lines', 'bad'));
 	assert.deepEqual(r.rejected.map((x) => x.id), ['bad']);
 });
+
+test('a Field phone cannot undo (delete) a row Main already accepted in Audit; unaccepted ones it can', () => {
+	const { main, f1 } = setup();
+	fieldSells(f1);
+	f1.write('orders', { id: 'w2', menu_id: 'm1', source: 'walkin', customer_id: 'c-new', number: 'F1-000002' });
+	sync(main, f1);
+	main.get('orders', 'w1')!.audited_at = '2026-12-08T10:00:00Z'; // accepted in Audit (Main-local)
+	f1.write('orders', { ...f1.get('orders', 'w1')!, deleted_at: '2026-12-08T11:00:00Z' });
+	f1.write('orders', { ...f1.get('orders', 'w2')!, deleted_at: '2026-12-08T11:00:00Z' });
+	const r = sync(main, f1);
+	assert.deepEqual(r.rejected.map((x) => x.id), ['w1']);
+	assert.equal(main.get('orders', 'w1')?.deleted_at ?? null, null);
+	assert.ok(main.get('orders', 'w2')?.deleted_at);
+});
