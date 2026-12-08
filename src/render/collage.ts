@@ -3,7 +3,7 @@ import { canvasHeight, CANVAS, type Aspect, type Page, type Tile } from '../doma
 import type { Pattern, ThemeId } from '../domain/theme/index.ts';
 import { collageThemes, everydayMotifColors, type CollageTheme } from '../theme/tokens';
 import { peso } from '../domain/money.ts';
-import { loadFaces, loadImage, font, width, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
+import { loadFaces, loadImage, font, width, rrect, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
 import { drawPattern } from './patterns';
 
 export interface CollageInfo {
@@ -109,19 +109,20 @@ function drawHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
 	c.drawRect({ x: hd.x, y: hd.y + hd.h + 4, width: hd.w, height: 2 }, paint(T.rule));
 }
 
-/** Round price badge (like a printed menu), centered at (cx, cy); grows for long prices. */
-function priceBadge({ c, T, tf }: Ctx, text: string, cx: number, cy: number, size: number) {
+/** Price pill badge, top-right corner at (right, top). */
+function priceBadge({ c, T, tf }: Ctx, text: string, right: number, top: number, size: number) {
 	const pf = font(tf[700], size);
-	const r = Math.max(size * 1.45, width(pf, text) / 2 + size * 0.45);
-	c.drawCircle(cx, cy, r + 3, paint('#FFFFFF'));
-	c.drawCircle(cx, cy, r, paint(T.accent));
-	c.drawText(text, cx - width(pf, text) / 2, cy + size * 0.36, paint(T.onAccent), pf);
-	return r;
+	const w = width(pf, text) + size * 1.2;
+	const h = size * 1.75;
+	c.drawRRect(rrect(right - w, top, w, h, h / 2), paint(T.accent));
+	c.drawText(text, right - w + size * 0.6, top + h / 2 + size * 0.36, paint(T.onAccent), pf);
 }
 
-function bestSellerBadge({ c, T }: Ctx, x: number, y: number, r: number) {
-	c.drawCircle(x + r, y + r, r, paint('#FFFFFF'));
-	drawStar(c, x + r, y + r, r * 0.62, T.accent);
+/** Best seller: a small star drawn just before the name (no badge); returns the indent it takes. */
+function star({ c, T }: Ctx, on: boolean, x: number, baseline: number, size: number, color = T.accent): number {
+	if (!on) return 0;
+	drawStar(c, x + size * 0.42, baseline - size * 0.36, size * 0.42, color);
+	return size * 1.0;
 }
 
 /** Wrapped text whose LAST line sits on `bottom`. */
@@ -151,10 +152,13 @@ function drawOverlay(x: Ctx, t: Tile, img: SkImage | null, big: boolean) {
 		drawCover(c, img, p.x, p.y, p.w, p.h, 0);
 		drawFade(c, p.x, p.y, p.w, p.h, 0, 0.5, 0.62);
 	} else c.drawRect({ x: p.x, y: p.y, width: p.w, height: p.h }, paint(T.tint));
-	drawLinesBottom(c, t.item.name, p.x + pad, p.y + p.h - pad, p.w - 2 * pad, 2, font(tf.serif, nameSize), img ? '#FFFFFF' : T.ink, nameSize * 1.1);
-	const bs = Math.max(18, Math.min(30, p.w * 0.06));
-	if (info.showPrice) priceBadge(x, peso(t.item.price), p.x + p.w - pad - bs * 1.5, p.y + pad + bs * 1.5, bs);
-	if (t.item.isBestSeller) bestSellerBadge(x, p.x + pad, p.y + pad, Math.max(18, p.w * 0.04));
+	const ink = img ? '#FFFFFF' : T.ink;
+	const indent = t.item.isBestSeller ? nameSize : 0;
+	const lh = nameSize * 1.1;
+	const n = drawLinesBottom(c, t.item.name, p.x + pad + indent, p.y + p.h - pad, p.w - 2 * pad - indent, 2, font(tf.serif, nameSize), ink, lh);
+	star(x, t.item.isBestSeller, p.x + pad, p.y + p.h - pad - (n - 1) * lh, nameSize, img ? '#FCD34D' : T.accent);
+	const bs = Math.max(18, Math.min(28, p.w * 0.055));
+	if (info.showPrice) priceBadge(x, peso(t.item.price), p.x + p.w - pad, p.y + pad, bs);
 }
 
 /** Photo tile with the name below; round price badge on the photo's corner. Without a photo: a tint card with the name. */
@@ -171,16 +175,18 @@ function drawTile(x: Ctx, t: Tile, img: SkImage | null) {
 		const lh = sf.getSize() * 1.15;
 		const maxW = photo.w - inset * 3;
 		const lines = Math.min(3, Math.max(1, Math.round(width(sf, t.item.name) / maxW + 0.5)));
-		drawLines(c, t.item.name, photo.x + inset * 1.5, photo.y + photo.h * 0.55 - ((lines - 1) * lh) / 2, maxW, 3, sf, T.ink, lh);
+		const base = photo.y + photo.h * 0.55 - ((lines - 1) * lh) / 2;
+		const ind = star(x, t.item.isBestSeller, photo.x + inset * 1.5, base, sf.getSize());
+		drawLines(c, t.item.name, photo.x + inset * 1.5 + ind, base, maxW - ind, 3, sf, T.ink, lh);
 	}
-	if (info.showPrice) priceBadge(x, peso(t.item.price), photo.x + photo.w - inset - bs * 1.4, photo.y + inset + bs * 1.4, bs);
-	if (t.item.isBestSeller) bestSellerBadge(x, photo.x + inset, photo.y + inset, Math.max(14, photo.w * 0.065));
+	if (info.showPrice) priceBadge(x, peso(t.item.price), photo.x + photo.w - inset, photo.y + inset, bs);
 	if (!img) return; // the card already shows the name
 	const size = Math.max(16, Math.min(24, photo.w * 0.085));
 	const nf = font(tf[600], size);
 	const labelTop = photo.y + photo.h + 8;
 	const lines = Math.max(1, Math.min(2, Math.floor((rect.y + rect.h - labelTop) / (size * 1.2))));
-	drawLines(c, t.item.name, rect.x, labelTop + size, rect.w, lines, nf, T.ink, size * 1.2);
+	const ind = star(x, t.item.isBestSeller, rect.x, labelTop + size, size);
+	drawLines(c, t.item.name, rect.x + ind, labelTop + size, rect.w - ind, lines, nf, T.ink, size * 1.2);
 }
 
 /** Menu-board line: [thumbnail] Name ······ ₱price (prices as plain text here, like a printed menu). */

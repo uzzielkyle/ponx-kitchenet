@@ -14,6 +14,7 @@ export default function FieldLayout() {
 	return (
 		<FieldModeContext.Provider value>
 			<Tabs screenOptions={{
+			popToTopOnBlur: true, // leaving a tab resets it to its first page
 				headerShown: true, headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,
 				headerTitleStyle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22 },
 				tabBarActiveTintColor: c.primary, tabBarInactiveTintColor: c.muted,

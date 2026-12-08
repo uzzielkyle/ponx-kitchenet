@@ -89,7 +89,7 @@ export default function Deliveries() {
 							</View>
 						) : (
 							<View className="flex-row gap-2">
-								<Button className="flex-1" variant="secondary" label="Collect" disabled={!o.customerId} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
+								<Button className="flex-1" variant="secondary" icon={d <= 0 ? Check : undefined} label={d <= 0 ? 'Fully paid' : 'Collect'} disabled={!o.customerId || d <= 0} onPress={() => { setOpen(o.id); setAmt(d > 0 ? String(d / 100) : ''); }} />
 								<Button className="flex-1" variant={done ? 'tertiary' : 'secondary'} icon={done ? Check : Truck} label={done ? 'Delivered' : 'Mark delivered'} disabled={done} onPress={() => markDelivered(o.id)} />
 							</View>
 						)}

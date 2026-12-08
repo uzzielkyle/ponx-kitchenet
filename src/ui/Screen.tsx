@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import { Txt } from './Txt';
 import { useFieldMode } from './role';
 import { useColors } from './useColors';
@@ -12,8 +12,11 @@ export function Screen({ title, children, footer, scroll = true, headerRight }: 
 }) {
 	const pad = useFieldMode() ? 'px-5' : 'px-4';
 	const c = useColors();
+	// Main/Field pages sit above the tab bar, which already clears Android's nav buttons; a second inset is the empty gap.
+	const group = useSegments()[0];
+	const inTabs = group === '(main)' || group === '(field)';
 	return (
-		<SafeAreaView edges={['bottom']} className="flex-1 bg-bg">
+		<SafeAreaView edges={inTabs ? [] : ['bottom']} className="flex-1 bg-bg">
 			<Stack.Screen options={{
 				headerShown: true, title, headerRight,
 				headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,

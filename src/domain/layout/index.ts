@@ -166,12 +166,10 @@ function gridFits(sec: Section, panelW: number, o: GridOpts): SectionFit[] {
 			if (!featured) {
 				return items.map((item, k) => {
 					const row = Math.floor(k / cols);
-					const inRow = Math.min(cols, items.length - row * cols);
-					const x0 = x + (w - (inRow * tileW + (inRow - 1) * g)) / 2; // center partial rows
-					return { item, ...cell(k % cols, row, 1, 1, x0), size: o.size };
+					return { item, ...cell(k % cols, row, 1, 1, x), size: o.size }; // rows start at the left
 				});
 			}
-			const x0 = x + (w - (cols * tileW + (cols - 1) * g)) / 2;
+			const x0 = x;
 			const used = new Set<string>();
 			const out: Tile[] = [];
 			const bw = 2;
@@ -351,10 +349,10 @@ function placeHighlights(items: LayoutItem[], band: Rect): Tile[] {
 function placeSections(page: Plan['pages'][number]): SectionBlock[] {
 	const { panel, sections, fit } = page;
 	const used = fit.fits.reduce((s, f) => s + f.height, 0) + CANVAS.sectionGap * (sections.length - 1);
-	// Distribute leftover space: half as extra gap between sections, half as top/bottom padding.
+	// Top-aligned (decided 2026-12-08): leftover space stays at the bottom; a little goes between sections.
 	const slack = panel.h - used;
-	const extraGap = sections.length > 1 ? Math.min(slack / 2 / (sections.length - 1), 40) : 0;
-	let y = panel.y + (slack - extraGap * (sections.length - 1)) / 2;
+	const extraGap = sections.length > 1 ? Math.min(slack / 2 / (sections.length - 1), 24) : 0;
+	let y = panel.y;
 	return fit.fits.flatMap((f) => {
 		const blocks = f.place(panel.x, y, panel.w);
 		y += f.height + CANVAS.sectionGap + extraGap;

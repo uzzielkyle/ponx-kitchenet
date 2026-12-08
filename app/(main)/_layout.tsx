@@ -12,6 +12,7 @@ export default function MainLayout() {
 	if (role !== 'main') return <Redirect href="/" />;
 	return (
 		<Tabs screenOptions={{
+			popToTopOnBlur: true, // leaving a tab resets it to its first page
 			headerShown: false, tabBarActiveTintColor: c.primary, tabBarInactiveTintColor: c.muted,
 			tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, height: 64 + insets.bottom, paddingBottom: 8 + insets.bottom },
 			tabBarLabelStyle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },

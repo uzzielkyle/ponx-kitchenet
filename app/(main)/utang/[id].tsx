@@ -44,7 +44,7 @@ export default function CustomerLedger() {
 	const lastOrder = [...input.orders].filter((o) => o.customerId === c.id || l?.orders.has(o.id)).sort((a, b) => b.at.localeCompare(a.at))[0];
 
 	return (
-		<Screen title={c.name} footer={<Button label="Record bayad" icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: c.name } })} />}>
+		<Screen title={c.name} footer={<Button label={(l?.balance ?? 0) > 0 ? 'Record bayad' : 'Fully paid'} disabled={(l?.balance ?? 0) <= 0} icon={HandCoins} onPress={() => router.push({ pathname: '/(main)/bayad/new', params: { name: c.name } })} />}>
 			<Card className="gap-1">
 				<Chip status={customerStatus(balance)} label={balance > 0 ? 'Utang' : balance < 0 ? 'Credit' : 'Paid'} />
 				<Txt variant="display" className={balance > 0 ? 'text-danger-ink' : balance < 0 ? 'text-success-ink' : ''} style={{ fontVariant: ['tabular-nums'] }}>{peso(Math.abs(balance))}</Txt>
