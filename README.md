@@ -47,7 +47,7 @@ You need **Linux or macOS**, **git**, **[mise](https://mise.jdx.dev)** and the *
 | The database tables | `src/db/schema.ts`, then run `npx drizzle-kit generate` to make a migration |
 | The menu picture (collage) | `src/render/` and `src/domain/layout/` |
 | Sync between phones | `src/sync/` and `src/domain/sync/` |
-| App name, icon, version | `app.json` |
+| App name, icon, splash, version | `app.json` and the images in `assets/images/` (brand sources and generator: `branding/`, `scripts/gen-brand.py`). The next `mise run release:apk` picks them up. |
 
 Money is stored in **centavos** (₱120 = `12000`) and only formatted on screen with `peso()`.
 
@@ -88,7 +88,7 @@ adb install -r dist/KitcheNet-1.0.1.apk
 | Phone says **App not installed** | Either the versionCode did not go up, or that phone has a copy signed with a different key (e.g. a test build): uninstall it first. |
 | `credentials/ is missing` | Restore the folder from your backup (step 1.4). |
 | TypeScript says a new screen's route does not exist | Run `npx expo start` for about a minute (it writes the route list), stop it, and typecheck again. |
-| The `android/` folder is gone (fresh clone) | `mise run release:apk` recreates it (`expo prebuild`), with the signing already wired by `plugins/withReleaseSigning.js`. |
+| The `android/` folder is gone (fresh clone) | Nothing to do: `mise run release:apk` regenerates it every time (`expo prebuild`), with the signing re-applied by `plugins/withReleaseSigning.js`. |
 | Web preview: "Could not open the database" | Use `mise run web` (plain `expo start --web` cannot open the database), or add `?reset` to the address. |
 
 ## 6. Development build (optional)
