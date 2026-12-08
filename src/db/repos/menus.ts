@@ -104,3 +104,15 @@ export function toggleHighlight(itemId: string): void {
 		tx.update(menu_items).set({ is_highlight: !it.is_highlight, ...stampUpdate(tx) }).where(eq(menu_items.id, itemId)).run();
 	});
 }
+
+/** A dish's price on each menu it was on, newest first (each menu keeps its own copy, so this is the price log). */
+export const dishPriceHistoryQuery = (dishId: string) =>
+	db.select({ date: menus.delivery_date, price: menu_items.price }).from(menu_items)
+		.innerJoin(menus, eq(menus.id, menu_items.menu_id))
+		.where(and(eq(menu_items.dish_id, dishId), isNull(menu_items.deleted_at), isNull(menus.deleted_at)))
+		.orderBy(desc(menus.delivery_date));
+
+/** Keeps only the menus where the price changed from the one before (input newest first). */
+export function priceChanges<T extends { price: number }>(rows: T[]): T[] {
+	return rows.filter((r, i) => i === rows.length - 1 || rows[i + 1]!.price !== r.price);
+}

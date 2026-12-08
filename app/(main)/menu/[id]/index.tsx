@@ -89,7 +89,7 @@ export default function MenuBuilder() {
 				</Card>
 			))}
 
-			<SectionTitle>Add from glossary</SectionTitle>
+			<SectionTitle right={<Button small variant="tertiary" icon={Plus} label="New dish" onPress={() => router.push({ pathname: '/(main)/menu/[id]/new-dish', params: { id } })} />}>Add from glossary</SectionTitle>
 			<Field label="Search" value={q} onChangeText={setQ} placeholder="Dish name" />
 			{dishes.length === 0 ? <Button variant="secondary" label="Add dishes to the glossary" onPress={() => router.push('/(main)/more/glossary/new')} /> : null}
 			{available.map((d) => (
