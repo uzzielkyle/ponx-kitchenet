@@ -30,6 +30,8 @@ export default function Sell() {
 	const [paid, setPaid] = useState('');
 	const [ref, setRef] = useState('');
 	const layout = useSellLayout();
+	// From the current cart, not the last render's copy: quick double taps must add exactly one each.
+	const bump = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }));
 	const total = rows.reduce((t, r) => t + (cart[r.id] ?? 0) * r.price, 0);
 
 	if (!menu) return <Screen title="Sell"><EmptyState icon={ShoppingBag} text="No menu for today yet. Sync with the Main phone to get today’s menu." action="Sync now" onAction={() => router.push('/(field)/sync')} /></Screen>;
@@ -55,11 +57,10 @@ export default function Sell() {
 				<View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
 					{rows.map((r) => {
 						const n = cart[r.id] ?? 0;
-						const set = (v: number) => setCart({ ...cart, [r.id]: v });
 						return (
 							<View key={r.id} style={{ width: layout === '3' ? '33.333%' : '50%', padding: 4 }}>
 								{/* Square: tap adds one; − takes one back (decided 2026-12-08). */}
-								<Pressable onPress={() => set(n + 1)} accessibilityRole="button" accessibilityLabel={`Add ${r.name}, ${n} in cart`}
+								<Pressable onPress={() => bump(r.id, 1)} accessibilityRole="button" accessibilityLabel={`Add ${r.name}, ${n} in cart`}
 									className={`aspect-square rounded-card border p-2 justify-between ${n ? 'bg-primary-tint border-primary' : 'bg-surface border-border'}`}>
 									<Txt variant={layout === '3' ? 'label' : 'heading'} numberOfLines={3}>{r.name}</Txt>
 									<View>
@@ -69,7 +70,7 @@ export default function Sell() {
 								</Pressable>
 								{n ? <>
 									<View pointerEvents="none" className="absolute top-1 right-1 min-w-9 h-9 px-2 rounded-full bg-primary items-center justify-center"><Txt className="text-on-primary font-bold">{n}</Txt></View>
-									<Pressable onPress={() => set(n - 1)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`}
+									<Pressable onPress={() => bump(r.id, -1)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`}
 										className="absolute bottom-1 right-1 w-12 h-12 rounded-full bg-surface border border-primary items-center justify-center">
 										<Txt variant="title" className="text-primary">−</Txt>
 									</Pressable>
@@ -86,7 +87,7 @@ export default function Sell() {
 					</View>
 					<View className="flex-row justify-between items-center">
 						<Txt className="text-muted">{r.sold} sold</Txt>
-						<Stepper label={r.name} value={cart[r.id] ?? 0} onChange={(v) => setCart({ ...cart, [r.id]: v })} />
+						<Stepper label={r.name} value={cart[r.id] ?? 0} onChange={(v) => bump(r.id, v - (cart[r.id] ?? 0))} />
 					</View>
 				</Card>
 			))}

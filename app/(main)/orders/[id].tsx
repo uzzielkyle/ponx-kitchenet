@@ -146,7 +146,7 @@ export default function OrderEdit() {
 							<Txt numberOfLines={1}>{i.name}</Txt>
 							<Money className="text-muted">{peso(i.price)}</Money>
 						</View>
-						<Stepper label={i.name} value={v.qty[i.id] ?? 0} onChange={(n) => setQty({ ...v.qty, [i.id]: n })} />
+						<Stepper label={i.name} value={v.qty[i.id] ?? 0} onChange={(n) => { const d = n - (v.qty[i.id] ?? 0); setQty((q) => { const base = q ?? v.qty; return { ...base, [i.id]: Math.max(0, (base[i.id] ?? 0) + d) }; }); }} />
 					</View>
 				</Card>
 			))}
