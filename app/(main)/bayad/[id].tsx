@@ -39,7 +39,7 @@ export default function PaymentDetail() {
 				<Txt className="text-muted">{pm.label(p.method)}{p.reference ? ` · ${p.reference}` : ''} · {toManilaInput(p.paid_at)}</Txt>
 				{ledger ? <Txt className={ledger.balance > 0 ? 'text-danger-ink' : 'text-success-ink'}>{ledger.balance > 0 ? `Still owes ${peso(ledger.balance)}` : ledger.balance < 0 ? `Credit ${peso(-ledger.balance)}` : 'Fully paid'}</Txt> : null}
 			</Card>
-			<Button variant="secondary" label="Open customer" onPress={() => router.push({ pathname: '/(main)/utang/[id]', params: { id: canon(p.customer_id) } })} />
+			<Button variant="secondary" label="Open customer" onPress={() => router.push({ pathname: '/(main)/more/customers/history/[id]', params: { id: canon(p.customer_id) } })} />
 			{voidRow ? (
 				<Card className="bg-danger-tint border-danger gap-2">
 					<Txt className="text-danger-ink">Voided: {voidRow.reason}</Txt>

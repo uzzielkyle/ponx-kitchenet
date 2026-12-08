@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { GitMerge, HandCoins, Scale, Share2 } from 'lucide-react-native';
+import { GitMerge, HandCoins, Pencil, Scale, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt, Money } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -20,7 +20,8 @@ import { toManilaInput } from '@/domain/dates';
 import { confirm, notify } from '@/platform/dialog';
 import { useSnack } from '@/ui/snackbar';
 
-export default function CustomerLedger() {
+/** One customer's history: balance, timeline, Record bayad, adjust, merge, share slip. Opened from More → Customers. */
+export default function CustomerHistory() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const { ledgers, customers, input } = useLedger();
 	const { data: live } = useLiveQuery(customersQuery());
@@ -51,6 +52,7 @@ export default function CustomerLedger() {
 				{l ? <Txt variant="caption" className="text-muted">Orders {peso(l.charges)} · Paid {peso(l.payments)}{l.adjustments ? ` · Adjusted ${peso(l.adjustments)}` : ''}</Txt> : null}
 			</Card>
 			<ContactCard key={`${c.id}:${c.updated_at}`} customer={c} />
+			<Button variant="tertiary" icon={Pencil} label="Edit customer and old balance" onPress={() => router.push({ pathname: '/(main)/more/customers/[id]', params: { id: c.id } })} />
 			{lastOrder ? <Button variant="secondary" icon={Share2} label={`Share order slip ${lastOrder.number}`} onPress={() => shareReceipt(orderSlip(lastOrder.id, c.name, l)).catch((e: unknown) => notify('Could not share', String(e)))} /> : null}
 
 			<SectionTitle>Timeline</SectionTitle>

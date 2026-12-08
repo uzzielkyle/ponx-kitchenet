@@ -12,27 +12,63 @@ import { toManilaInput } from '@/domain/dates';
 import { MenuPicker } from '@/ui/MenuPicker';
 import { usePickedMenu } from '@/state/menuPick';
 import { menusQuery } from '@/db/repos/menus';
+import { fieldDevicesQuery } from '@/db/repos/capacity';
+import { getSetting } from '@/db/repos/settings';
 
-export default function Bayad() {
-	const { payments, corrections, menuOf } = useLedger();
+interface Row { key: string; at: string; who: string; amount: number; detail: string; kind: 'bayad' | 'utang'; voided: boolean; open: () => void }
+
+/** Benta: one menu's money in time order — each bayad received and each delivered order left (partly) unpaid. Histories live in More → Customers. */
+export default function Benta() {
+	const { payments, corrections, menuOf, ledgers, input, customers } = useLedger();
 	const { data: menus } = useLiveQuery(menusQuery());
+	const { data: fields } = useLiveQuery(fieldDevicesQuery());
 	const menu = usePickedMenu(menus);
 	const pm = usePayMethods();
-	// A menu's bayad (same rule as Day summary): paid on its delivery date, or paid later for one of its orders.
-	const shown = payments.filter(({ payment: p }) => !menu || toManilaInput(p.paid_at).slice(0, 10) === menu.delivery_date || (!!p.order_id && menuOf.get(p.order_id) === menu.id));
+	const me = getSetting('device_id');
+	const phone = (d: string) => (d === me ? 'Main' : fields.find((f) => f.id === d)?.label ?? 'Field');
 	const voided = new Set(corrections.filter((c) => c.kind === 'void' && c.target_table === 'payments').map((c) => c.target_id));
+
+	// A menu's bayad (same rule as Day summary): paid on its delivery date, or paid later for one of its orders.
+	const pays = payments.filter(({ payment: p }) => !menu || toManilaInput(p.paid_at).slice(0, 10) === menu.delivery_date || (!!p.order_id && menuOf.get(p.order_id) === menu.id));
+	const orderById = new Map(input.orders.map((o) => [o.id, o]));
+	const rows: Row[] = [
+		...pays.map(({ payment: p, customer }): Row => ({
+			key: p.id, at: p.paid_at, who: customer ?? '?', amount: p.amount, kind: 'bayad', voided: voided.has(p.id),
+			detail: `${p.number} · ${pm.label(p.method)} · ${phone(p.origin_device_id)}`,
+			open: () => router.push({ pathname: '/(main)/bayad/[id]', params: { id: p.id } }),
+		})),
+		...[...ledgers.values()].flatMap((l) => [...l.orders].filter(([oid, o]) => menuOf.get(oid) === menu?.id && o.charge > o.paid).map(([oid, o]): Row => {
+			const ord = orderById.get(oid);
+			return {
+				key: oid, at: ord?.at ?? '', who: customers.get(l.customerId)?.name ?? '?', amount: o.charge - o.paid, kind: 'utang', voided: false,
+				detail: `${ord?.number ?? ''} · ${o.paid ? `partly paid, ${peso(o.paid)} in` : 'not paid'}`,
+				open: () => router.push({ pathname: '/(main)/orders/[id]', params: { id: oid, menuId: menu?.id ?? '' } }),
+			};
+		})),
+	].sort((a, b) => a.at.localeCompare(b.at));
+
+	const counted = pays.filter(({ payment: p }) => !voided.has(p.id)).map((x) => x.payment);
+	const byMethod = new Map<string, number>();
+	for (const p of counted) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
+	const collected = counted.reduce((t, p) => t + p.amount, 0);
+	const utang = rows.filter((r) => r.kind === 'utang').reduce((t, r) => t + r.amount, 0);
+
 	return (
-		<Screen title="Bayad">
-			<Txt variant="caption" className="text-muted">Record bayad from the order (Orders → the order), or from the customer&apos;s ledger for old utang.</Txt>
+		<Screen title="Benta">
 			<MenuPicker menus={menus} current={menu} />
-			{shown.length === 0 ? <EmptyState icon={HandCoins} text="No bayad for this menu yet." /> : null}
-			{shown.slice(0, 100).map(({ payment: p, customer }) => (
-				<Card key={p.id} onPress={() => router.push({ pathname: '/(main)/bayad/[id]', params: { id: p.id } })} className="p-3">
+			<Card className="gap-1">
+				{[...byMethod].map(([m, v]) => <View key={m} className="flex-row justify-between"><Txt>{pm.label(m)}</Txt><Money>{peso(v)}</Money></View>)}
+				<View className="flex-row justify-between border-t border-border pt-1"><Txt variant="heading">Collected</Txt><Money className="text-success-ink">{peso(collected)}</Money></View>
+				<View className="flex-row justify-between"><Txt variant="heading">Utang added</Txt><Money className="text-danger-ink">{peso(utang)}</Money></View>
+			</Card>
+			{rows.length === 0 ? <EmptyState icon={HandCoins} text="Nothing yet for this menu. Bayad and unpaid deliveries show here." /> : null}
+			{rows.map((r) => (
+				<Card key={r.key} onPress={r.open} className="p-3">
 					<View className="flex-row justify-between items-center gap-2">
-						<Txt variant="heading" className={`flex-1 ${voided.has(p.id) ? 'line-through text-muted' : ''}`} numberOfLines={1}>{customer}</Txt>
-						<Money>{peso(p.amount)}</Money>
+						<Txt variant="heading" className={`flex-1 ${r.voided ? 'line-through text-muted' : ''}`} numberOfLines={1}>{r.who}</Txt>
+						<Money className={r.kind === 'utang' ? 'text-danger-ink' : 'text-success-ink'}>{r.kind === 'utang' ? `utang ${peso(r.amount)}` : `+${peso(r.amount)}`}</Money>
 					</View>
-					<Txt variant="caption" className="text-muted">{p.number} · {pm.label(p.method)} · {toManilaInput(p.paid_at)}{voided.has(p.id) ? ' · Voided' : ''}</Txt>
+					<Txt variant="caption" className="text-muted">{toManilaInput(r.at).slice(11)} · {r.detail}{r.voided ? ' · Voided' : ''}</Txt>
 				</Card>
 			))}
 		</Screen>

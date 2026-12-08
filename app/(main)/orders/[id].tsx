@@ -18,6 +18,7 @@ import { useSnack } from '@/ui/snackbar';
 import { useLedger } from '@/ui/useLedger';
 import { orderSlip, shareReceipt } from '@/services/receipts';
 import { canonicalizer } from '@/domain/ledger';
+import { OrderKulang } from '@/ui/OrderKulang';
 
 export default function OrderEdit() {
 	const { id, menuId } = useLocalSearchParams<{ id: string; menuId: string }>();
@@ -96,6 +97,7 @@ export default function OrderEdit() {
 					<View className="flex-row justify-between border-t border-border pt-2 mt-1"><Txt variant="heading">Total</Txt><Money>{peso(pay?.charge ?? lineTotal)}</Money></View>
 					{existing.order.note ? <Txt variant="caption" className="text-muted">Note: {existing.order.note}</Txt> : null}
 				</Card>
+				{status !== 'cancelled' ? <OrderKulang menuId={menuId} orderId={existing.order.id} /> : null}
 				{status === 'cancelled' ? <Txt className="text-danger-ink">Cancelled</Txt>
 					: pay ? <Chip status={pay.status} label={pay.status === 'paid' ? 'Paid' : pay.status === 'partial' ? `Partial · ${peso(pay.charge - pay.paid)} left` : 'Unpaid'} />
 					: <Txt variant="caption" className="text-muted">Not delivered yet. It counts as utang once delivered.</Txt>}
@@ -105,7 +107,7 @@ export default function OrderEdit() {
 					{!delivered ? <Button variant="secondary" icon={Check} label="Mark delivered" onPress={() => setOrderStatus(existing.order.id, 'delivered')} /> : null}
 					{!locked ? <Button variant="secondary" icon={Pencil} label="Update order" onPress={() => setEditing(true)} /> : null}
 					{!locked ? <Button variant="destructive" icon={Ban} label="Cancel order" onPress={cancel} /> : null}
-					{locked ? <Txt variant="caption" className="text-muted">This order is fixed: it is {delivered ? 'delivered' : 'partly paid'}. Use Kulang or a balance adjustment for changes.</Txt> : null}
+					{locked ? <Txt variant="caption" className="text-muted">This order is fixed: it is {delivered ? 'delivered' : 'partly paid'}. Use Kulang above or a balance adjustment for changes.</Txt> : null}
 				</> : <Button variant="secondary" label="Restore order" onPress={() => setOrderStatus(existing.order.id, 'open')} />}
 			</Screen>
 		);
@@ -137,7 +139,7 @@ export default function OrderEdit() {
 					</View>
 				</Card>
 			))}
-			{existing?.lines.some((l) => l.resolution) ? <Txt variant="caption" className="text-muted">Lines already handled in Kulang are kept as decided.</Txt> : null}
+			{existing?.lines.some((l) => l.resolution) ? <Txt variant="caption" className="text-muted">Kulang lines already handled are kept as decided.</Txt> : null}
 			<Field label="Note" value={v.note} onChangeText={setNote} placeholder="Optional, e.g. less spicy, gate code" multiline />
 			<View className="flex-row items-end gap-2">
 				<View className="flex-1"><Field label="Received at (first come, first served)" value={v.received} onChangeText={setReceived} hint="YYYY-MM-DD HH:MM" /></View>

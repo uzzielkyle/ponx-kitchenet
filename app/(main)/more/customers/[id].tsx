@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { BookOpen } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
@@ -60,7 +59,6 @@ export default function CustomerEdit() {
 				<Field label="As of" value={asOf} onChangeText={setAsOf} hint="YYYY-MM-DD" />
 				<Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. from the notebook" />
 			</Card>
-			{!isNew ? <Button variant="tertiary" icon={BookOpen} label="Open ledger" onPress={() => router.push({ pathname: '/(main)/utang/[id]', params: { id } })} /> : null}
 		</Screen>
 	);
 }

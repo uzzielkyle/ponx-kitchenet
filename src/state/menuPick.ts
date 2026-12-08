@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Menu } from '../db/repos/menus';
 import { todayManila } from '../domain/dates.ts';
 
-/** Which menu the Orders/Kulang screens show. Defaults to the next delivery date (or the latest). */
+/** Which menu the Orders/Benta screens show. Defaults to the next delivery date (or the latest). */
 export const useMenuPick = create<{ menuId: string | null; set: (id: string) => void }>((set) => ({ menuId: null, set: (menuId) => set({ menuId }) }));
 
 export function defaultMenu(menus: Menu[]): Menu | undefined {

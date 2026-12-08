@@ -18,16 +18,22 @@ type View_ = 'all' | 'utang' | 'credit';
 export default function Customers() {
 	const { data: people } = useLiveQuery(customersQuery());
 	const { ledgers } = useLedger();
-	const [view, setView] = useState<View_>('all');
+	const [view, setView] = useState<View_>('utang');
 	const [q, setQ] = useState('');
 	const needle = normalizeName(q);
 	const bal = (id: string) => ledgers.get(id)?.balance ?? 0;
 	const list = people
 		.filter((p) => !needle || p.name_normalized.includes(needle))
-		.filter((p) => view === 'all' || (view === 'utang' ? bal(p.id) > 0 : bal(p.id) < 0));
-	const open = (id: string) => router.push({ pathname: '/(main)/more/customers/[id]', params: { id } });
+		.filter((p) => view === 'all' || (view === 'utang' ? bal(p.id) > 0 : bal(p.id) < 0))
+		.sort((a, b) => (view === 'all' ? 0 : Math.abs(bal(b.id)) - Math.abs(bal(a.id)))); // who owes most first
+	const totalUtang = people.reduce((t, p) => t + Math.max(0, bal(p.id)), 0);
+	const open = (id: string) => router.push({ pathname: '/(main)/more/customers/history/[id]', params: { id } });
 	return (
-		<Screen title="Customers" footer={<Button label="Add customer" icon={Plus} onPress={() => open('new')} />}>
+		<Screen title="Customers" footer={<Button label="Add customer" icon={Plus} onPress={() => router.push({ pathname: '/(main)/more/customers/[id]', params: { id: 'new' } })} />}>
+			<Card className="bg-danger-tint border-danger">
+				<Txt variant="caption" className="text-danger-ink">Total utang</Txt>
+				<Txt variant="display" className="text-danger-ink" style={{ fontVariant: ['tabular-nums'] }}>{peso(totalUtang)}</Txt>
+			</Card>
 			<Segmented value={view} onChange={setView} options={[{ value: 'all', label: 'All' }, { value: 'utang', label: 'With utang' }, { value: 'credit', label: 'With credit' }]} />
 			<Field label="Search" value={q} onChangeText={setQ} placeholder="Name" />
 			{list.length === 0 ? <EmptyState icon={Users} text={people.length ? 'No one matches.' : 'No customers yet. Add the ones with old utang or credit first.'} /> : null}

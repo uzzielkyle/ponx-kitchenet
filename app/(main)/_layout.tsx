@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, Tabs } from 'expo-router';
-import { AlertTriangle, CalendarDays, ClipboardList, HandCoins, Menu, Wallet } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, HandCoins, Menu } from 'lucide-react-native';
 import { useApp } from '@/state/app';
 import { useColors } from '@/ui/useColors';
 import { TabIcon } from '@/ui/TabIcon';
@@ -22,9 +22,7 @@ export default function MainLayout() {
 		}}>
 			<Tabs.Screen name="menu" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon={CalendarDays} focused={focused} /> }} />
 			<Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: ({ focused }) => <TabIcon icon={ClipboardList} focused={focused} /> }} />
-			<Tabs.Screen name="kulang" options={{ title: 'Kulang', tabBarIcon: ({ focused }) => <TabIcon icon={AlertTriangle} focused={focused} /> }} />
-			<Tabs.Screen name="bayad" options={{ title: 'Bayad', tabBarIcon: ({ focused }) => <TabIcon icon={HandCoins} focused={focused} /> }} />
-			<Tabs.Screen name="utang" options={{ title: 'Utang', tabBarIcon: ({ focused }) => <TabIcon icon={Wallet} focused={focused} /> }} />
+			<Tabs.Screen name="bayad" options={{ title: 'Benta', tabBarIcon: ({ focused }) => <TabIcon icon={HandCoins} focused={focused} /> }} />
 			<Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: ({ focused }) => <TabIcon icon={Menu} focused={focused} /> }} />
 		</Tabs>
 	);

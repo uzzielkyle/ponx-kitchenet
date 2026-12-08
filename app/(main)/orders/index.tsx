@@ -33,7 +33,9 @@ export default function Orders() {
 	const [showCancelled, setShowCancelled] = useState(false);
 
 	if (!menu) return <Screen title="Orders"><EmptyState icon={ClipboardList} text="Make a menu first, then take orders against it." action="Go to Menu" onAction={() => router.navigate('/(main)/menu')} /></Screen>;
-	const open = list.filter((o) => o.order.status !== 'cancelled');
+	// Short orders first so Mom handles kulang from here.
+	const open = list.filter((o) => o.order.status !== 'cancelled').sort((a, b) => Number(hasKulang(b.lines)) - Number(hasKulang(a.lines)));
+	const short = open.filter((o) => hasKulang(o.lines)).length;
 	const cancelled = list.filter((o) => o.order.status === 'cancelled');
 	return (
 		<Screen title="Orders"
@@ -41,6 +43,7 @@ export default function Orders() {
 			<MenuPicker menus={menus} current={menu} />
 			<View className="flex-row items-center justify-between">
 				<Txt variant="heading">{shortDate(menu.delivery_date)} · {open.length} {open.length === 1 ? 'order' : 'orders'}</Txt>
+				{short ? <Chip status="kulang" label={`${short} kulang`} /> : null}
 			</View>
 			<Button variant="secondary" icon={ChefHat} label="Prepared count" onPress={() => router.push({ pathname: '/(main)/orders/cooked', params: { menuId } })} />
 			{list.length === 0 ? <EmptyState icon={ClipboardList} text="No orders yet. Add one as Messenger orders come in." /> : null}
