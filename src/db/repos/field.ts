@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, isNull, ne, notInArray } from 'drizzle-orm';
 import { db } from '../client';
-import { corrections, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
+import { categories, corrections, customers, delivery_events, dishes, menu_items, menus, order_lines, orders, payments } from '../schema';
 import { stampNew, formatNumber } from './stamp';
 import { getSetting, takeCounter } from './settings';
 import { findOrCreateCustomer } from './customers';
@@ -15,11 +15,12 @@ export const fieldMenusQuery = () =>
 
 /** Items of a menu. */
 export const fieldItemsQuery = (menuId: string) =>
-	db.select({ id: menu_items.id, price: menu_items.price, name: dishes.name, is_best_seller: dishes.is_best_seller })
+	db.select({ id: menu_items.id, price: menu_items.price, name: dishes.name, is_best_seller: dishes.is_best_seller, category: categories.name })
 		.from(menu_items)
 		.innerJoin(dishes, eq(dishes.id, menu_items.dish_id))
+		.leftJoin(categories, eq(categories.id, dishes.category_id))
 		.where(and(eq(menu_items.menu_id, menuId), isNull(menu_items.deleted_at)))
-		.orderBy(menu_items.sort_order);
+		.orderBy(categories.sort_order, menu_items.sort_order);
 
 /** This phone's own walk-in lines (sold servings). */
 export const soldLinesQuery = (fieldId: string) =>

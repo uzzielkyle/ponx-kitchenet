@@ -16,7 +16,7 @@ import { recordSale, type PayMode } from '@/db/repos/field';
 import { parsePeso } from '@/domain/money.parse';
 import { peso } from '@/domain/money';
 import { notify } from '@/platform/dialog';
-import { useSellLayout } from '@/ui/FieldDisplaySettings';
+import { useSellGroup, useSellLayout } from '@/ui/FieldDisplaySettings';
 
 export default function Sell() {
 	const { menu, rows, locked } = useField(true);
@@ -30,6 +30,11 @@ export default function Sell() {
 	const [paid, setPaid] = useState('');
 	const [ref, setRef] = useState('');
 	const layout = useSellLayout();
+	const group = useSellGroup();
+	// Grouped by category (dishes already come in category order), or one list.
+	const sections: [string, typeof rows][] = group
+		? [...rows.reduce((m, r) => m.set(r.category ?? 'Other', [...(m.get(r.category ?? 'Other') ?? []), r]), new Map<string, typeof rows>())]
+		: [['', rows]];
 	// From the current cart, not the last render's copy: quick double taps must add exactly one each.
 	const bump = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }));
 	const total = rows.reduce((t, r) => t + (cart[r.id] ?? 0) * r.price, 0);
@@ -56,43 +61,48 @@ export default function Sell() {
 			<Button className="flex-1" label={total ? `Record sale · ${peso(total)}` : 'Record sale'} onPress={save} disabled={!total} />
 		</View>}>
 			{rows.length === 0 ? <Txt className="text-muted">This menu has no dishes yet. Sync again later.</Txt> : null}
-			{layout !== 'list' ? (
-				<View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
-					{rows.map((r) => {
-						const n = cart[r.id] ?? 0;
-						return (
-							<View key={r.id} style={{ width: layout === '3' ? '33.333%' : '50%', padding: 4 }}>
-								{/* Square: tap adds one; − takes one back (decided 2026-12-08). */}
-								<Pressable onPress={() => bump(r.id, 1)} accessibilityRole="button" accessibilityLabel={`Add ${r.name}, ${n} in cart`}
-									className={`aspect-square rounded-card border p-2 justify-between ${n ? 'bg-primary-tint border-primary' : 'bg-surface border-border'}`}>
-									<Txt variant={layout === '3' ? 'label' : 'heading'} numberOfLines={3}>{r.name}</Txt>
-									<View>
-										<Money>{peso(r.price)}</Money>
-										<Txt variant="caption" className="text-muted">{r.sold} sold</Txt>
+			{sections.map(([title, list]) => (
+				<View key={title || 'all'} className="gap-2">
+					{title ? <Txt variant="label" className="text-muted uppercase">{title}</Txt> : null}
+					{layout !== 'list' ? (
+						<View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
+							{list.map((r) => {
+								const n = cart[r.id] ?? 0;
+								return (
+									<View key={r.id} style={{ width: layout === '3' ? '33.333%' : '50%', padding: 4 }}>
+										{/* Square: tap adds one; − takes one back (decided 2026-12-08). */}
+										<Pressable onPress={() => bump(r.id, 1)} accessibilityRole="button" accessibilityLabel={`Add ${r.name}, ${n} in cart`}
+											className={`aspect-square rounded-card border p-2 justify-between ${n ? 'bg-primary-tint border-primary' : 'bg-surface border-border'}`}>
+											<Txt variant={layout === '3' ? 'label' : 'heading'} numberOfLines={3}>{r.name}</Txt>
+											<View>
+												<Money>{peso(r.price)}</Money>
+												<Txt variant="caption" className="text-muted">{r.sold} sold</Txt>
+											</View>
+										</Pressable>
+										{n ? <>
+											<View pointerEvents="none" className="absolute top-1 right-1 min-w-9 h-9 px-2 rounded-full bg-primary items-center justify-center"><Txt className="text-on-primary font-bold">{n}</Txt></View>
+											<Pressable onPress={() => bump(r.id, -1)} onLongPress={() => bump(r.id, -n)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`} accessibilityHint="Hold to remove all"
+												className="absolute bottom-1 right-1 w-12 h-12 rounded-full bg-surface border border-primary items-center justify-center">
+												<Txt variant="title" className="text-primary">−</Txt>
+											</Pressable>
+										</> : null}
 									</View>
-								</Pressable>
-								{n ? <>
-									<View pointerEvents="none" className="absolute top-1 right-1 min-w-9 h-9 px-2 rounded-full bg-primary items-center justify-center"><Txt className="text-on-primary font-bold">{n}</Txt></View>
-									<Pressable onPress={() => bump(r.id, -1)} onLongPress={() => bump(r.id, -n)} accessibilityRole="button" accessibilityLabel={`One less ${r.name}`} accessibilityHint="Hold to remove all"
-										className="absolute bottom-1 right-1 w-12 h-12 rounded-full bg-surface border border-primary items-center justify-center">
-										<Txt variant="title" className="text-primary">−</Txt>
-									</Pressable>
-								</> : null}
+								);
+							})}
+						</View>
+					) : list.map((r) => (
+						<Card key={r.id} className="gap-2">
+							<View className="flex-row justify-between items-start gap-2">
+								<Txt variant="heading" className="flex-1">{r.name}</Txt>
+								<Money>{peso(r.price)}</Money>
 							</View>
-						);
-					})}
+							<View className="flex-row justify-between items-center">
+								<Txt className="text-muted">{r.sold} sold</Txt>
+								<Stepper label={r.name} value={cart[r.id] ?? 0} onChange={(v) => bump(r.id, v - (cart[r.id] ?? 0))} />
+							</View>
+						</Card>
+					))}
 				</View>
-			) : rows.map((r) => (
-				<Card key={r.id} className="gap-2">
-					<View className="flex-row justify-between items-start gap-2">
-						<Txt variant="heading" className="flex-1">{r.name}</Txt>
-						<Money>{peso(r.price)}</Money>
-					</View>
-					<View className="flex-row justify-between items-center">
-						<Txt className="text-muted">{r.sold} sold</Txt>
-						<Stepper label={r.name} value={cart[r.id] ?? 0} onChange={(v) => bump(r.id, v - (cart[r.id] ?? 0))} />
-					</View>
-				</Card>
 			))}
 			{total ? (
 				<Card className="gap-3">

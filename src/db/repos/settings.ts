@@ -10,7 +10,7 @@ export type SettingKey =
 	| 'lan_token' | 'lan_last' | 'balance_snapshot' | 'last_sync_at' | 'last_sync_via'
 	| `qr_${string}` // this phone's QR image per payment method code (photos/…)
 	| 'shift_ended_menu' // Field: id of the menu whose shift was ended (locks sell/deliver/collect)
-	| 'field_text_scale' | 'sell_layout'; // Field display settings: '1' | '1.15' | '1.3'; 'list' | '2' | '3'
+	| 'field_text_scale' | 'sell_layout' | 'sell_group'; // Field display settings: '1' | '1.15' | '1.3'; 'list' | '2' | '3'
 
 export function getSetting(key: SettingKey, tx: DB | Tx = db): string | null {
 	return tx.select().from(settings).where(eq(settings.key, key)).get()?.value ?? null;
