@@ -100,18 +100,19 @@ export function base45Decode(s: string): Uint8Array {
 	return new Uint8Array(out);
 }
 
-// ---- QR pages: "KN1/4:<id>:<base45>" ----
+// ---- QR pages: "KN1/4:<id>:<base45>:" ----
+// The closing ":" protects data that ends in a space (base45 has spaces): pasting or chat apps trim it otherwise.
 export const QR_PAGE_CHARS = 1400;
 export const QR_MAX_PAGES = 8;
 
 export function toQrPages(bytes: Uint8Array, id: string): string[] {
 	const s = base45Encode(bytes);
 	const n = Math.max(1, Math.ceil(s.length / QR_PAGE_CHARS));
-	return Array.from({ length: n }, (_, i) => `KN${i + 1}/${n}:${id}:${s.slice(i * QR_PAGE_CHARS, (i + 1) * QR_PAGE_CHARS)}`);
+	return Array.from({ length: n }, (_, i) => `KN${i + 1}/${n}:${id}:${s.slice(i * QR_PAGE_CHARS, (i + 1) * QR_PAGE_CHARS)}:`);
 }
 
 export function parseQrPage(text: string): { k: number; n: number; id: string; data: string } | null {
-	const m = /^KN(\d+)\/(\d+):([0-9a-f]+):(.*)$/s.exec(text);
+	const m = /^KN(\d+)\/(\d+):([0-9a-f]+):(.*):$/s.exec(text.trim());
 	return m ? { k: Number(m[1]), n: Number(m[2]), id: m[3]!, data: m[4]! } : null;
 }
 

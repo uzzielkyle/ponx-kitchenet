@@ -87,3 +87,18 @@ test('QR sync: offer pages → Main → answer pages → Field', () => {
 	assert.ok(field.get('menus', 'm1'));
 	assert.equal(field.cursor('M').last_seq_acked, 1);
 });
+
+test('QR pages survive trimmed whitespace even when the data ends in a space', () => {
+	// Find bytes whose base45 ends in a space ("…NM " in the field report), then trim every page like a paste box does.
+	let bytes = new Uint8Array(0);
+	// A page cut mid-stream can end in a space (page 1 of 2 in the report); try payloads until one does.
+	for (let seed = 0; seed < 5000; seed++) {
+		const b = Uint8Array.from({ length: 1200 }, (_, i) => (i * 31 + seed * 17 + ((i * seed) >> 3)) & 255);
+		if (toQrPages(b, 'ab')[0]!.endsWith(' :')) { bytes = b; break; }
+	}
+	assert.ok(bytes.length, 'found a payload ending in a space');
+	const c = new QrCollector();
+	let out: Uint8Array | null = null;
+	for (const p of toQrPages(bytes, 'ab')) out = c.add(`  ${p.trim()}  `);
+	assert.deepEqual(out, bytes);
+});
