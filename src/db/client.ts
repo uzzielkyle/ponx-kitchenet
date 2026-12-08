@@ -1,4 +1,5 @@
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 import migrations from '../../drizzle/migrations';
@@ -18,6 +19,11 @@ let opening: Promise<void> | null = null;
  */
 export function initDb(): Promise<void> {
 	opening ??= (async () => {
+		// Dev web preview only: open the page with ?reset to wipe this browser's database and start over.
+		if (__DEV__ && Platform.OS === 'web' && new URLSearchParams(window.location.search).has('reset')) {
+			await deleteDatabaseAsync(DB_NAME).catch(() => undefined); // nothing to delete is fine
+			window.history.replaceState(null, '', window.location.pathname); // a reload must not wipe again
+		}
 		sqlite = await openDatabaseAsync(DB_NAME, { enableChangeListener: true });
 		await sqlite.execAsync('PRAGMA journal_mode = WAL;');
 		db = drizzle(sqlite, { schema });
