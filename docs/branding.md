@@ -59,15 +59,17 @@ Personality: **homey + premium**. Warm, calm, uncluttered. Purple is reserved fo
 - Icons: `lucide-react-native`, 1.75 stroke, 24px (28 Field). Best seller = filled star in warning color.
 - Empty states: muted line icon + one sentence naming the next action + primary button.
 
-## 7. Collage & receipts (food-first, owner decision 2026-12-08)
-- White background, text #1C1A1F; purple for price tags, ★ badges and the title.
-- Header: the business's uploaded logo (Settings → Collage) + business name (Fraunces 700) + tagline (Fraunces 400) left; title right ("Menu for {weekday}, {date}" by default; editable in Settings, per post on Preview); page "n / N" muted. Without a logo the name stands alone.
-- Page 1: full-width hero band with 1–3 highlighted dishes, name over a dark fade on the photo, price tag bottom-right. The band shrinks (42% → 22% of the body) only when that keeps the menu to fewer posts.
-- Section headings: category name as written, Fraunces 700, thin gray rule to the right. Neighbouring side sections share one block ("Dessert · Drinks").
-- Tiles: photo radius 20, price tag on the photo, name 600 below. A dish without a photo becomes a tint card with its name in Fraunces (no placeholder art).
-- Footer: editable, default "{page} · {contact}"; separators around empty parts are dropped.
+## 7. Collage & receipts (owner decisions 2026-12-08)
+- **Layouts** (Settings default, per post on Preview): Hero + grid · Even grid · Bento (first dish 2×2) · Magazine (big photos, names on the photo, first dish 2 wide) · Menu board (thumbnail, name, dotted leader, price) · Few photos + list (photo strip of up to 4 dishes with photos, then the full list) · Text only (1–2 columns).
+- Small neighbouring sections in the photo layouts share one row (e.g. Ulam | Dessert · Drinks).
+- **Photos have square corners.** Prices on photos are **round badges** (accent circle, white ring); in list layouts prices are plain text after a dotted leader.
+- **Occasion themes** (`collageThemes` in tokens.ts, auto by delivery date in `domain/theme`, changeable per post): Christmas (Dec 1–25, parol), New Year (Dec 26–Jan 2, confetti), Chinese New Year (lunar table to 2035, coins), Valentine's (Feb 7–14, hearts), Holy Week (Palm Sunday–Easter, palms), Summer (Mar 20–May 31, sun), Mother's Day week (flowers), Father's Day week (stripes), Independence Day (Jun 8–12, sun and stars), Undas (Oct 28–Nov 2, candles); manual only: Back to school, Vacation, Birthday, Wedding. All light backgrounds; text, muted text, badges and cards are tested at ≥ 4.5:1.
+- **Everyday backgrounds** (Everyday theme): food doodles, banig weave, soft color wash, plain white. Motifs are faint vector shapes drawn behind everything.
+- Header: uploaded logo + business name (Fraunces 700) + tagline (Fraunces 400) left; title right in the theme accent; page "n / N".
+- Section headings: category name as written, Fraunces 700, thin rule. Dishes without photos become tint cards with the name in Fraunces.
+- Footer: editable, default "{page} · {contact}".
 - Receipts: business logo (if any) + business name in Fraunces, then "Order Slip" / "Acknowledgment Receipt", tabular amounts right-aligned, footer "Not an official receipt. Salamat po! 💜".
-- App screens: the Menu tab header shows the logo + business name once a logo is uploaded; the KitcheNet wordmark until then.
+- App screens: the Menu tab header shows the logo + business name once a logo is uploaded.
 
 ## 8. Voice
 - Simple English + familiar Taglish terms (Utang, Kulang, Bayad, Salamat po). Polite ("po") in customer-facing text, plain in UI labels.

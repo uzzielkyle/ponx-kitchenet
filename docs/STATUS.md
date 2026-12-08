@@ -162,3 +162,11 @@ Known gaps / decisions:
 - Fix: `Txt` drops its default `text-text` when a color class is passed (snackbars were dark-on-dark, status chips/pills could be wrong).
 - Not yet seen with real food photos or on Android.
 - Build: `postinstall` copies Nitro's `fix-prefab.gradle` into expo-nearby-connections 1.1.1 (missing from its npm package; Android build fails without it). Remove once a fixed version ships.
+
+## Round 2 updates (2026-12-08) — done, collage checked in the web preview
+- More → Customers: all customers with balance; add customer; **opening balance** (old utang/credit, as-of date, note) = `opening` correction (migration 0003). Old utang is paid first; old credit pays new orders.
+- Menu list: week stepper (Mon–Sun), "Upcoming" keeps next week's menus visible.
+- Menu builder: "New dish" saves to the glossary and adds to the menu. Dish screen: price history (each menu keeps its own price copy, so past menus/orders never change).
+- Collage: 7 layouts, 15 occasion themes (auto by date), 4 everyday backgrounds, square photos, round price badges (migration 0004: menus.style/theme/pattern; Settings defaults).
+- Categories: she adds her own in Settings → Categories (no new defaults, by request).
+- Not yet on the phone: needs an APK rebuild.

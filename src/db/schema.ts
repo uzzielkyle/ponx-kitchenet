@@ -56,6 +56,9 @@ export const menus = sqliteTable('menus', {
 	show_price: bool('show_price'),
 	title: text('title'), // collage title for this post; null = Settings default
 	tagline: text('tagline'), // collage tagline for this post; null = Settings default
+	style: text('style'), // LayoutStyle; null = Settings default
+	theme: text('theme'), // ThemeId; null = auto from the delivery date
+	pattern: text('pattern'), // everyday background; null = Settings default
 });
 export const menu_items = sqliteTable('menu_items', {
 	...sync,

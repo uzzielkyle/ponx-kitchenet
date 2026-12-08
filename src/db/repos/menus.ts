@@ -35,7 +35,7 @@ export function toLayoutItems(rows: MenuRow[]): LayoutItem[] {
 	return rows.map((r) => ({
 		id: r.id, name: r.name, price: r.price, categoryId: r.category_id, categoryName: r.category_name,
 		categoryOrder: r.category_order, tier: r.tier, isHighlight: r.is_highlight, isBestSeller: r.is_best_seller,
-		showInCollage: r.show_in_collage,
+		showInCollage: r.show_in_collage, hasPhoto: !!r.photo_path,
 	}));
 }
 
@@ -56,7 +56,7 @@ export function createMenu(deliveryDate: string, aspect: Aspect, copyFromId?: st
 	});
 }
 
-export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date' | 'title' | 'tagline'>>): void {
+export function updateMenu(id: string, patch: Partial<Pick<Menu, 'aspect' | 'status' | 'show_price' | 'delivery_date' | 'title' | 'tagline' | 'style' | 'theme' | 'pattern'>>): void {
 	db.transaction((tx) => tx.update(menus).set({ ...patch, ...stampUpdate(tx) }).where(eq(menus.id, id)).run());
 }
 

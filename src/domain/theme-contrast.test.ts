@@ -10,3 +10,14 @@ for (const scheme of ['light', 'dark'] as const) {
 		}
 	});
 }
+
+test('collage themes: text on background and price badges reach 4.5:1', async () => {
+	const { collageThemes } = await import('../theme/tokens.ts');
+	const { THEME_IDS } = await import('./theme/index.ts');
+	for (const id of THEME_IDS) {
+		const t = collageThemes[id];
+		for (const [fg, bg, name] of [[t.ink, t.bg, 'ink'], [t.muted, t.bg, 'muted'], [t.onAccent, t.accent, 'badge'], [t.ink, t.tint, 'card']] as const) {
+			assert.ok(contrast(fg, bg) >= 4.5, `${id} ${name} = ${contrast(fg, bg).toFixed(2)}`);
+		}
+	}
+});

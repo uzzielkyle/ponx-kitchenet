@@ -7,13 +7,14 @@ import { Copy, Share2 } from 'lucide-react-native';
 import { Screen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 import { Button } from '@/ui/Button';
-import { Card, Field, Segmented, SectionTitle } from '@/ui/bits';
+import { Card, Choices, Field, Segmented, SectionTitle } from '@/ui/bits';
 import { useSnack } from '@/ui/snackbar';
 import { useColors } from '@/ui/useColors';
 import { menuItemsQuery, menusQuery, toLayoutItems, updateMenu } from '@/db/repos/menus';
 import { allSettings } from '@/db/repos/settings';
 import { getTemplate } from '@/db/repos/captionTemplate';
-import { buildVariants, canvasHeight, CANVAS, type Page, type VariantId } from '@/domain/layout';
+import { buildVariants, canvasHeight, CANVAS, LAYOUT_NAMES, LAYOUT_STYLES, type LayoutStyle, type Page, type VariantId } from '@/domain/layout';
+import { PATTERN_NAMES, PATTERNS, THEME_IDS, THEME_NAMES, themeForDate, type Pattern, type ThemeId } from '@/domain/theme';
 import { buildCaptions } from '@/domain/caption';
 import { collageText } from '@/domain/caption/collageText';
 import { photoUri } from '@/platform/photos';
@@ -45,7 +46,11 @@ export default function Preview() {
 	}) : null, [menu, s]);
 	const [result, setResult] = useState<{ key: string; images?: { png: Uint8Array; base64: string }[]; error?: string } | null>(null);
 
-	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect) : []), [rows, menu]);
+	const style = (menu?.style ?? s.collage_style ?? 'hero') as LayoutStyle;
+	const autoTheme = menu ? themeForDate(menu.delivery_date) : 'plain';
+	const theme = (menu?.theme ?? autoTheme) as ThemeId;
+	const pattern = (menu?.pattern ?? s.collage_pattern ?? 'doodles') as Pattern;
+	const variants = useMemo(() => (menu ? buildVariants(toLayoutItems(rows), menu.aspect, style) : []), [rows, menu, style]);
 	const variant = variants.find((v) => v.id === variantId) ?? variants[0];
 	const captions = useMemo(() => menu && variant ? buildCaptions({
 		deliveryDate: menu.delivery_date, showPrice: menu.show_price, business: s.business_name ?? "Ponx's KitcheNet",
@@ -54,7 +59,7 @@ export default function Preview() {
 	}, variant.pages.map(pageIds)) : null, [menu, variant, rows, s]);
 
 	// Results are tagged with what they were drawn from, so stale images never show.
-	const renderKey = JSON.stringify([variant?.id, menu?.aspect, menu?.show_price, brand, rows.map((r) => [r.id, r.price, r.is_highlight, r.photo_path])]);
+	const renderKey = JSON.stringify([variant?.id, style, theme, pattern, menu?.aspect, menu?.show_price, brand, rows.map((r) => [r.id, r.price, r.is_highlight, r.photo_path])]);
 	const images = result?.key === renderKey ? result.images ?? null : null;
 	const error = result?.key === renderKey ? result.error ?? null : null;
 
@@ -66,13 +71,13 @@ export default function Preview() {
 			await loadSkia();
 			const { renderCollage } = await import('@/render/collage');
 			const out = await renderCollage(variant.pages, {
-				aspect: menu.aspect, showPrice: menu.show_price, ...brand, logo: photoUri(s.logo_path || null),
+				aspect: menu.aspect, showPrice: menu.show_price, ...brand, logo: photoUri(s.logo_path || null), theme, pattern,
 				photos: new Map(rows.map((r) => [r.id, photoUri(r.photo_path)])),
 			});
 			if (live) setResult({ key, images: out });
 		})().catch((e: unknown) => live && setResult({ key, error: String(e) }));
 		return () => { live = false; };
-	}, [menu, variant, rows, s, brand, renderKey]);
+	}, [menu, variant, rows, s, brand, theme, pattern, renderKey]);
 
 	if (!menu || !variant || !captions) return <Screen title="Preview"><Txt className="text-muted">Add dishes to see a preview.</Txt></Screen>;
 
@@ -93,6 +98,18 @@ export default function Preview() {
 					value: v.id, label: `${v.id === 'compact' ? 'Compact' : 'Roomy'} · ${v.pages.length} ${v.pages.length === 1 ? 'post' : 'posts'}`,
 				}))} />
 			) : <Txt variant="caption" className="text-muted">One layout fits best for this menu.</Txt>}
+			<Card className="gap-2">
+				<Txt variant="heading">Look of this post</Txt>
+				<Txt variant="label">Layout</Txt>
+				<Choices value={style} onChange={(v: LayoutStyle) => updateMenu(menu.id, { style: v })} options={LAYOUT_STYLES.map((v) => ({ value: v, label: LAYOUT_NAMES[v] }))} />
+				<Txt variant="label">Occasion</Txt>
+				<Choices value={menu.theme ?? 'auto'} onChange={(v: string) => updateMenu(menu.id, { theme: v === 'auto' ? null : v })}
+					options={[{ value: 'auto', label: `Auto: ${THEME_NAMES[autoTheme]}` }, ...THEME_IDS.map((v) => ({ value: v, label: THEME_NAMES[v] }))]} />
+				{theme === 'plain' ? <>
+					<Txt variant="label">Background</Txt>
+					<Choices value={pattern} onChange={(v: Pattern) => updateMenu(menu.id, { pattern: v })} options={PATTERNS.map((v) => ({ value: v, label: PATTERN_NAMES[v] }))} />
+				</> : null}
+			</Card>
 			<Card className="gap-2">
 				<Txt variant="heading">Text for this post</Txt>
 				<Field label="Title" value={draft.title} onChangeText={(title) => setTexts({ ...draft, title })} placeholder={defaults?.title} />

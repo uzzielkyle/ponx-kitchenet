@@ -1,8 +1,10 @@
 import { ImageFormat, type SkCanvas, type SkImage, type SkFont } from '@shopify/react-native-skia';
 import { canvasHeight, CANVAS, type Aspect, type Page, type Tile } from '../domain/layout/index.ts';
-import { imageColors as C } from '../theme/tokens';
+import type { Pattern, ThemeId } from '../domain/theme/index.ts';
+import { collageThemes, everydayMotifColors, type CollageTheme } from '../theme/tokens';
 import { peso } from '../domain/money.ts';
-import { loadFaces, loadImage, font, width, rrect, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
+import { loadFaces, loadImage, font, width, drawCover, drawContain, drawFade, drawLines, drawStar, paint, surface } from './skiaKit';
+import { drawPattern } from './patterns';
 
 export interface CollageInfo {
 	aspect: Aspect;
@@ -12,8 +14,13 @@ export interface CollageInfo {
 	footer: string;
 	logo: string | null; // uri
 	showPrice: boolean;
+	theme: ThemeId;
+	pattern: Pattern; // everyday background, used when theme = 'plain'
 	photos: Map<string, string | null>; // layout item id → photo uri
 }
+
+type Faces = Awaited<ReturnType<typeof loadFaces>>;
+interface Ctx { c: SkCanvas; T: CollageTheme; tf: Faces; info: CollageInfo }
 
 /** Largest size ≤ max at which `text` fits `maxW`. */
 function fit(tf: Parameters<typeof font>[0], text: string, max: number, min: number, maxW: number): SkFont {
@@ -23,9 +30,8 @@ function fit(tf: Parameters<typeof font>[0], text: string, max: number, min: num
 }
 
 /**
- * Food-first collage (decided 2026-12-08), always light colors:
- * header = logo + business name (serif) + tagline, title right; page-1 hero photos with the name over a fade;
- * tiles with the price as a tag on the photo; dishes without photos become a clean text card (no placeholder art).
+ * Collage renderer (decided 2026-12-08): square photos, round price badges, occasion themes with a faint
+ * background motif, and 7 layout styles (the page's tiles say how each dish is drawn).
  */
 export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{ png: Uint8Array; base64: string }[]> {
 	const tf = await loadFaces();
@@ -33,28 +39,37 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	for (const [id, uri] of info.photos) imgs.set(id, await loadImage(uri));
 	const logo = await loadImage(info.logo);
 	const W = CANVAS.width, H = canvasHeight(info.aspect);
+	const base = collageThemes[info.theme];
+	const T: CollageTheme = info.theme === 'plain' ? { ...base, motif: info.pattern, motifColors: everydayMotifColors[info.pattern] } : base;
 
 	return pages.map((page) => {
 		const s = surface(W, H);
 		const c = s.getCanvas();
-		c.drawRect({ x: 0, y: 0, width: W, height: H }, paint(C.bg));
-		drawHeader(c, page, info, logo, tf);
+		const x: Ctx = { c, T, tf, info };
+		c.drawRect({ x: 0, y: 0, width: W, height: H }, paint(T.bg));
+		drawPattern(c, T.motif, W, H, T.motifColors, T.accent);
+		drawHeader(x, page, logo);
 
-		page.highlights.forEach((t) => drawHero(c, t, imgs.get(t.item.id) ?? null, info, tf));
+		page.highlights.forEach((t) => drawOverlay(x, t, imgs.get(t.item.id) ?? null, true));
 		for (const sec of page.sections) {
 			const h = sec.heading;
 			const hf = fit(tf.serif, sec.title, 36, 24, h.w * 0.7);
 			const by = h.y + h.h * 0.72;
-			c.drawText(sec.title, h.x, by, paint(C.text), hf);
+			c.drawText(sec.title, h.x, by, paint(T.ink), hf);
 			const lineX = h.x + width(hf, sec.title) + 18;
-			c.drawRect({ x: lineX, y: by - hf.getSize() * 0.3, width: h.x + h.w - lineX, height: 2 }, paint(C.border));
-			sec.tiles.forEach((t) => drawTile(c, t, imgs.get(t.item.id) ?? null, info, tf));
+			c.drawRect({ x: lineX, y: by - hf.getSize() * 0.3, width: h.x + h.w - lineX, height: 2 }, paint(T.rule));
+			for (const t of sec.tiles) {
+				const img = imgs.get(t.item.id) ?? null;
+				if (t.size === 'row') drawRow(x, t, img);
+				else if (t.size === 'overlay') drawOverlay(x, t, img, false);
+				else drawTile(x, t, img);
+			}
 		}
 
 		const ft = page.footer;
 		if (info.footer) {
 			const ff = fit(tf[500], info.footer, 22, 16, ft.w);
-			c.drawText(info.footer, ft.x + (ft.w - width(ff, info.footer)) / 2, ft.y + ft.h / 2 + 8, paint(C.muted), ff);
+			c.drawText(info.footer, ft.x + (ft.w - width(ff, info.footer)) / 2, ft.y + ft.h / 2 + 8, paint(T.muted), ff);
 		}
 
 		const img = s.makeImageSnapshot();
@@ -62,9 +77,7 @@ export async function renderCollage(pages: Page[], info: CollageInfo): Promise<{
 	});
 }
 
-type Faces = Awaited<ReturnType<typeof loadFaces>>;
-
-function drawHeader(c: SkCanvas, page: Page, info: CollageInfo, logo: SkImage | null, tf: Faces) {
+function drawHeader({ c, T, tf, info }: Ctx, page: Page, logo: SkImage | null) {
 	const hd = page.header;
 	let x = hd.x;
 	if (logo) {
@@ -72,60 +85,43 @@ function drawHeader(c: SkCanvas, page: Page, info: CollageInfo, logo: SkImage | 
 		drawContain(c, logo, x, hd.y + (hd.h - ls) / 2, ls, ls);
 		x += ls + 20;
 	}
-	// Left block: business name (serif) + tagline (serif). Right block: title + page n/N.
+	// Left block: business name (serif) + tagline. Right block: title + page n/N.
 	const leftW = (hd.x + hd.w - x) * 0.5;
 	const nameF = fit(tf.serif, info.business, 42, 24, leftW);
 	const tagF = info.tagline ? fit(tf.serifRegular, info.tagline, 24, 16, leftW) : null;
 	const blockH = nameF.getSize() + (tagF ? tagF.getSize() * 1.4 : 0);
 	const top = hd.y + (hd.h - blockH) / 2;
-	c.drawText(info.business, x, top + nameF.getSize() * 0.85, paint(C.text), nameF);
-	if (tagF) c.drawText(info.tagline, x, top + nameF.getSize() + tagF.getSize() * 1.15, paint(C.muted), tagF);
+	c.drawText(info.business, x, top + nameF.getSize() * 0.85, paint(T.ink), nameF);
+	if (tagF) c.drawText(info.tagline, x, top + nameF.getSize() + tagF.getSize() * 1.15, paint(T.muted), tagF);
 
 	const right = hd.x + hd.w;
 	const titleW = right - x - leftW - 24;
 	if (info.title) {
 		const tfont = fit(tf.serif, info.title, 34, 18, titleW);
 		const ty = page.total > 1 ? hd.y + hd.h / 2 : hd.y + hd.h / 2 + tfont.getSize() * 0.35;
-		c.drawText(info.title, right - width(tfont, info.title), ty, paint(C.primary), tfont);
+		c.drawText(info.title, right - width(tfont, info.title), ty, paint(T.accent), tfont);
 		if (page.total > 1) {
 			const pf = font(tf[600], 20);
 			const pt = `${page.index + 1} / ${page.total}`;
-			c.drawText(pt, right - width(pf, pt), ty + 32, paint(C.muted), pf);
+			c.drawText(pt, right - width(pf, pt), ty + 32, paint(T.muted), pf);
 		}
 	}
-	c.drawRect({ x: hd.x, y: hd.y + hd.h + 4, width: hd.w, height: 2 }, paint(C.border));
+	c.drawRect({ x: hd.x, y: hd.y + hd.h + 4, width: hd.w, height: 2 }, paint(T.rule));
 }
 
-function priceTag(c: SkCanvas, text: string, right: number, bottom: number, size: number, tf: Faces) {
+/** Round price badge (like a printed menu), centered at (cx, cy); grows for long prices. */
+function priceBadge({ c, T, tf }: Ctx, text: string, cx: number, cy: number, size: number) {
 	const pf = font(tf[700], size);
-	const w = width(pf, text) + size * 1.1;
-	const h = size * 1.7;
-	c.drawRRect(rrect(right - w, bottom - h, w, h, h / 2), paint(C.primary));
-	c.drawText(text, right - w + size * 0.55, bottom - h / 2 + size * 0.36, paint('#FFFFFF'), pf);
+	const r = Math.max(size * 1.45, width(pf, text) / 2 + size * 0.45);
+	c.drawCircle(cx, cy, r + 3, paint('#FFFFFF'));
+	c.drawCircle(cx, cy, r, paint(T.accent));
+	c.drawText(text, cx - width(pf, text) / 2, cy + size * 0.36, paint(T.onAccent), pf);
+	return r;
 }
 
-function bestSellerBadge(c: SkCanvas, x: number, y: number, r: number) {
+function bestSellerBadge({ c, T }: Ctx, x: number, y: number, r: number) {
 	c.drawCircle(x + r, y + r, r, paint('#FFFFFF'));
-	drawStar(c, x + r, y + r, r * 0.62, C.primary);
-}
-
-function drawHero(c: SkCanvas, t: Tile, img: SkImage | null, info: CollageInfo, tf: Faces) {
-	const { x, y, w, h } = t.photo;
-	const r = 28;
-	const pad = Math.max(18, w * 0.04);
-	const nameSize = Math.max(26, Math.min(46, w * 0.075));
-	if (img) {
-		drawCover(c, img, x, y, w, h, r);
-		drawFade(c, x, y, w, h, r, 0.5, 0.62);
-	} else c.drawRRect(rrect(x, y, w, h, r), paint(C['primary-tint']));
-	const ink = img ? '#FFFFFF' : C.text;
-	const nf = font(tf.serif, nameSize);
-	const tagSize = Math.max(20, nameSize * 0.6);
-	const reserve = info.showPrice ? width(font(tf[700], tagSize), peso(t.item.price)) + tagSize * 2 : 0;
-	const lines = drawLinesBottom(c, t.item.name, x + pad, y + h - pad, w - 2 * pad - reserve, 2, nf, ink, nameSize * 1.1);
-	if (lines === 0) return;
-	if (info.showPrice) priceTag(c, peso(t.item.price), x + w - pad, y + h - pad + tagSize * 0.25, tagSize, tf);
-	if (t.item.isBestSeller) bestSellerBadge(c, x + pad, y + pad, Math.max(20, w * 0.045));
+	drawStar(c, x + r, y + r, r * 0.62, T.accent);
 }
 
 /** Wrapped text whose LAST line sits on `bottom`. */
@@ -145,28 +141,74 @@ function drawLinesBottom(c: SkCanvas, text: string, x: number, bottom: number, m
 	return shown.length;
 }
 
-function drawTile(c: SkCanvas, t: Tile, img: SkImage | null, info: CollageInfo, tf: Faces) {
-	const { photo, rect } = t;
-	const r = 20;
-	const inset = Math.max(8, photo.w * 0.04);
-	const tagSize = Math.max(15, Math.min(22, photo.w * 0.08));
+/** Photo with the name on it (hero band, magazine tiles). Without a photo: a tint card. */
+function drawOverlay(x: Ctx, t: Tile, img: SkImage | null, big: boolean) {
+	const { c, T, tf, info } = x;
+	const p = t.photo ?? t.rect;
+	const pad = Math.max(16, p.w * 0.04);
+	const nameSize = big ? Math.max(26, Math.min(46, p.w * 0.075)) : Math.max(20, Math.min(34, p.w * 0.09));
 	if (img) {
-		drawCover(c, img, photo.x, photo.y, photo.w, photo.h, r);
-	} else {
-		// No photo: a calm text card instead of placeholder art.
-		c.drawRRect(rrect(photo.x, photo.y, photo.w, photo.h, r), paint(C['primary-tint']));
+		drawCover(c, img, p.x, p.y, p.w, p.h, 0);
+		drawFade(c, p.x, p.y, p.w, p.h, 0, 0.5, 0.62);
+	} else c.drawRect({ x: p.x, y: p.y, width: p.w, height: p.h }, paint(T.tint));
+	drawLinesBottom(c, t.item.name, p.x + pad, p.y + p.h - pad, p.w - 2 * pad, 2, font(tf.serif, nameSize), img ? '#FFFFFF' : T.ink, nameSize * 1.1);
+	const bs = Math.max(18, Math.min(30, p.w * 0.06));
+	if (info.showPrice) priceBadge(x, peso(t.item.price), p.x + p.w - pad - bs * 1.5, p.y + pad + bs * 1.5, bs);
+	if (t.item.isBestSeller) bestSellerBadge(x, p.x + pad, p.y + pad, Math.max(18, p.w * 0.04));
+}
+
+/** Photo tile with the name below; round price badge on the photo's corner. Without a photo: a tint card with the name. */
+function drawTile(x: Ctx, t: Tile, img: SkImage | null) {
+	const { c, T, tf, info } = x;
+	const photo = t.photo ?? t.rect;
+	const { rect } = t;
+	const inset = Math.max(8, photo.w * 0.05);
+	const bs = Math.max(14, Math.min(22, photo.w * 0.075));
+	if (img) drawCover(c, img, photo.x, photo.y, photo.w, photo.h, 0);
+	else {
+		c.drawRect({ x: photo.x, y: photo.y, width: photo.w, height: photo.h }, paint(T.tint));
 		const sf = font(tf.serif, Math.max(20, Math.min(32, photo.w * 0.12)));
 		const lh = sf.getSize() * 1.15;
 		const maxW = photo.w - inset * 3;
 		const lines = Math.min(3, Math.max(1, Math.round(width(sf, t.item.name) / maxW + 0.5)));
-		drawLines(c, t.item.name, photo.x + inset * 1.5, photo.y + photo.h * 0.42 - ((lines - 1) * lh) / 2, maxW, 3, sf, C.text, lh);
+		drawLines(c, t.item.name, photo.x + inset * 1.5, photo.y + photo.h * 0.55 - ((lines - 1) * lh) / 2, maxW, 3, sf, T.ink, lh);
 	}
-	if (info.showPrice) priceTag(c, peso(t.item.price), photo.x + photo.w - inset, photo.y + photo.h - inset, tagSize, tf);
-	if (t.item.isBestSeller) bestSellerBadge(c, photo.x + inset, photo.y + inset, Math.max(14, photo.w * 0.065));
+	if (info.showPrice) priceBadge(x, peso(t.item.price), photo.x + photo.w - inset - bs * 1.4, photo.y + inset + bs * 1.4, bs);
+	if (t.item.isBestSeller) bestSellerBadge(x, photo.x + inset, photo.y + inset, Math.max(14, photo.w * 0.065));
 	if (!img) return; // the card already shows the name
 	const size = Math.max(16, Math.min(24, photo.w * 0.085));
 	const nf = font(tf[600], size);
 	const labelTop = photo.y + photo.h + 8;
 	const lines = Math.max(1, Math.min(2, Math.floor((rect.y + rect.h - labelTop) / (size * 1.2))));
-	drawLines(c, t.item.name, rect.x, labelTop + size, rect.w, lines, nf, C.text, size * 1.2);
+	drawLines(c, t.item.name, rect.x, labelTop + size, rect.w, lines, nf, T.ink, size * 1.2);
+}
+
+/** Menu-board line: [thumbnail] Name ······ ₱price (prices as plain text here, like a printed menu). */
+function drawRow(x: Ctx, t: Tile, img: SkImage | null) {
+	const { c, T, tf, info } = x;
+	const { rect, photo } = t;
+	let left = rect.x;
+	if (photo) {
+		if (img) drawCover(c, img, photo.x, photo.y, photo.w, photo.h, 0);
+		else c.drawRect({ x: photo.x, y: photo.y, width: photo.w, height: photo.h }, paint(T.tint));
+		left = photo.x + photo.w + 18;
+	}
+	const size = Math.max(18, Math.min(photo ? 30 : 28, rect.h * (photo ? 0.26 : 0.5)));
+	const nf = font(photo ? tf.serif : tf[600], size);
+	const pf = font(tf[700], size);
+	const price = info.showPrice ? peso(t.item.price) : '';
+	const pw = price ? width(pf, price) : 0;
+	const base = rect.y + rect.h / 2 + size * 0.35;
+	const star = t.item.isBestSeller ? size * 1.1 : 0;
+	if (star) drawStar(c, left + size * 0.45, base - size * 0.35, size * 0.42, T.accent);
+	const maxName = rect.x + rect.w - left - star - pw - 40;
+	let name = t.item.name;
+	while (name.length > 3 && width(nf, name) > maxName) name = `${name.slice(0, -2).trimEnd()}…`;
+	c.drawText(name, left + star, base, paint(T.ink), nf);
+	if (!price) return;
+	const px = rect.x + rect.w - pw;
+	c.drawText(price, px, base, paint(T.accent), pf);
+	// Dotted leader between name and price.
+	const from = left + star + width(nf, name) + 10, to = px - 10;
+	for (let d = from; d < to; d += 10) c.drawCircle(d, base - 4, 1.6, paint(T.muted, { alpha: 0.7 }));
 }

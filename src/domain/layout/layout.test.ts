@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildVariants, buildVariant, frameFor, type LayoutItem, type Aspect, type Page, type Rect } from './index.ts';
+import { buildVariants, buildVariant, frameFor, LAYOUT_STYLES, type LayoutItem, type Aspect, type Page, type Rect } from './index.ts';
 
 const cats = [
   { id: 'ulam', name: 'Ulam', order: 1, tier: 'main' as const },
@@ -17,7 +17,7 @@ function menu(counts: number[], highlights = 0): LayoutItem[] {
       out.push({
         id: `${c.id}-${i}`, name: `${c.name} ${i}`, price: 12000, categoryId: c.id, categoryName: c.name,
         categoryOrder: c.order, tier: c.tier, isHighlight: ci === 0 && i < highlights,
-        isBestSeller: i === 1, showInCollage: true,
+        isBestSeller: i === 1, showInCollage: true, hasPhoto: i % 2 === 0,
       });
     }
   });
@@ -27,27 +27,45 @@ function menu(counts: number[], highlights = 0): LayoutItem[] {
 const inside = (r: Rect, b: Rect) => r.x >= b.x - 0.5 && r.y >= b.y - 0.5 && r.x + r.w <= b.x + b.w + 0.5 && r.y + r.h <= b.y + b.h + 0.5;
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 
-function check(pages: Page[], aspect: Aspect, expectedItems: number) {
+function check(pages: Page[], aspect: Aspect, expectedItems: number, stripRepeats = false) {
   const { body } = frameFor(aspect);
   const rects: Rect[][] = pages.map((p) => [...p.highlights.map((t) => t.rect), ...p.sections.flatMap((s) => [s.heading, ...s.tiles.map((t) => t.rect)])]);
   for (const rs of rects) {
     for (const r of rs) assert.ok(inside(r, body), `out of bounds ${JSON.stringify(r)}`);
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) assert.ok(!overlap(rs[i], rs[j]), 'overlap');
   }
-  const ids = pages.flatMap((p) => [...p.highlights, ...p.sections.flatMap((s) => s.tiles)].map((t) => t.item.id));
+  const ids = pages.flatMap((p) => [...(stripRepeats ? [] : p.highlights), ...p.sections.flatMap((s) => s.tiles)].map((t) => t.item.id));
   assert.equal(new Set(ids).size, ids.length, 'duplicate item');
   assert.equal(ids.length, expectedItems, 'missing items');
   for (const p of pages) for (const s of p.sections) for (const t of s.tiles) assert.ok(t.rect.w >= 150, 'tile too small');
 }
 
-for (const aspect of ['1:1', '3:4'] as const) {
-  for (const [counts, hl] of [[[1], 0], [[3], 1], [[4, 2], 2], [[6, 4, 3, 2], 3], [[6, 4, 3, 2], 0], [[12, 8, 6, 6], 2], [[20], 1]] as [number[], number][]) {
-    test(`${aspect} ${counts.join('/')} hl=${hl}`, () => {
-      const items = menu(counts, hl);
-      for (const v of buildVariants(items, aspect)) check(v.pages, aspect, items.length);
-    });
+for (const style of LAYOUT_STYLES) {
+  for (const aspect of ['1:1', '3:4'] as const) {
+    for (const [counts, hl] of [[[1], 0], [[3], 1], [[4, 2], 2], [[6, 4, 3, 2], 3], [[6, 4, 3, 2], 0], [[12, 8, 6, 6], 2], [[20], 1]] as [number[], number][]) {
+      test(`${style} ${aspect} ${counts.join('/')} hl=${hl}`, () => {
+        const items = menu(counts, hl);
+        // 'mixed' lists every dish below its photo strip, so strip dishes appear twice.
+        for (const v of buildVariants(items, aspect, style)) check(v.pages, aspect, items.length, style === 'mixed');
+      });
+    }
   }
 }
+
+test('bento features the first dish at 2×2; text rows have no photo', () => {
+  const b = buildVariant(menu([6], 0), '1:1', 'compact', 'bento').pages[0]!.sections[0]!.tiles;
+  assert.ok(Math.abs(b[0]!.rect.w - (2 * b[1]!.rect.w + 20)) < 1);
+  const t = buildVariant(menu([6], 0), '1:1', 'compact', 'text').pages[0]!.sections[0]!.tiles;
+  assert.ok(t.every((x) => x.photo === null && x.size === 'row'));
+});
+
+test('mixed: photo strip of up to 4 dishes with photos, every dish still in the list', () => {
+  const items = menu([6, 4, 3, 2], 1);
+  const p = buildVariant(items, '3:4', 'compact', 'mixed').pages;
+  assert.ok(p[0]!.highlights.length > 0 && p[0]!.highlights.length <= 4);
+  assert.ok(p[0]!.highlights.every((h) => h.item.hasPhoto));
+  assert.equal(p.flatMap((x) => x.sections.flatMap((s) => s.tiles)).length, items.length);
+});
 
 test('highlights only on page 1, capped at 3', () => {
   const v = buildVariant(menu([8, 6, 4, 4], 5), '3:4', 'compact');
@@ -99,4 +117,13 @@ test('report page counts', () => {
       console.log(aspect, v.id, v.pages.map((p) => p.sections.map((s) => `${s.title}:${s.tiles.length}@${Math.round(s.tiles[0].rect.w)}`).join(' | ')));
     }
   }
+});
+
+test('small neighbouring sections share a row in photo grids, not in lists', () => {
+  const hero = buildVariant(menu([2, 2], 0), '1:1', 'compact', 'grid').pages[0]!.sections;
+  assert.equal(hero.length, 2);
+  assert.equal(hero[0]!.heading.y, hero[1]!.heading.y, 'side by side');
+  assert.ok(hero[1]!.heading.x > hero[0]!.heading.x);
+  const list = buildVariant(menu([2, 2], 0), '1:1', 'compact', 'text').pages[0]!.sections;
+  assert.ok(list[1]!.heading.y > list[0]!.heading.y, 'stacked');
 });

@@ -16,6 +16,12 @@
 export type Aspect = '1:1' | '3:4';
 export type Tier = 'main' | 'side';
 export type VariantId = 'compact' | 'roomy';
+/** Collage layouts (decided 2026-12-08). */
+export const LAYOUT_STYLES = ['hero', 'grid', 'bento', 'magazine', 'board', 'mixed', 'text'] as const;
+export type LayoutStyle = (typeof LAYOUT_STYLES)[number];
+export const LAYOUT_NAMES: Record<LayoutStyle, string> = {
+	hero: 'Hero + grid', grid: 'Even grid', bento: 'Bento', magazine: 'Magazine', board: 'Menu board', mixed: 'Few photos + list', text: 'Text only',
+};
 
 export interface LayoutItem {
 	id: string;
@@ -28,12 +34,15 @@ export interface LayoutItem {
 	isHighlight: boolean;
 	isBestSeller: boolean;
 	showInCollage: boolean;
+	hasPhoto?: boolean; // 'mixed' picks dishes with photos for its strip
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface Tile { item: LayoutItem; rect: Rect; photo: Rect; size: 'highlight' | 'regular' }
+/** size: highlight = band photo; regular = photo tile (labelled below); overlay = photo tile with the name on it; row = list line (photo may be null). */
+export interface Tile { item: LayoutItem; rect: Rect; photo: Rect | null; size: 'highlight' | 'regular' | 'overlay' | 'row' }
 export interface SectionBlock { title: string; heading: Rect; tiles: Tile[] }
 export interface Page {
+	style: LayoutStyle;
 	index: number;
 	total: number;
 	header: Rect;
@@ -41,7 +50,7 @@ export interface Page {
 	highlights: Tile[];
 	sections: SectionBlock[];
 }
-export interface Variant { id: VariantId; pages: Page[] }
+export interface Variant { id: VariantId; style: LayoutStyle; pages: Page[] }
 
 export const CANVAS = { width: 1080, margin: 48, gutter: 20, headingH: 52, sectionGap: 24 } as const;
 export const TARGET_TILE: Record<Tier, number> = { main: 270, side: 200 };
@@ -113,45 +122,149 @@ function buildSections(items: LayoutItem[], exclude: Set<string>): Section[] {
 
 // ---------- fitting one page ----------
 
-interface SectionFit { cols: number; tileW: number; height: number; penalty: number }
+/** One way to lay out a section: its height, how much it shrank, and where its tiles go. */
+interface SectionFit { height: number; penalty: number; place: (items: LayoutItem[], x: number, y: number, w: number) => Tile[] }
 
-function colOptions(tier: Tier, panelW: number): { cols: number; tileW: number }[] {
+interface GridOpts { target: Record<Tier, number>; min: number; label: (tileW: number) => number; feature: 'none' | 'bento' | 'wide'; size: 'regular' | 'overlay' }
+
+function colOptions(target: number, min: number, panelW: number): { cols: number; tileW: number }[] {
 	const g = CANVAS.gutter;
-	const target = TARGET_TILE[tier];
 	const out: { cols: number; tileW: number }[] = [];
 	// Start at the column count whose tile is ≤ 125% of target, then shrink.
 	let cols = Math.max(1, Math.ceil((panelW + g) / (target * 1.25 + g)));
 	for (; ; cols++) {
 		const tileW = (panelW - g * (cols - 1)) / cols;
-		if (tileW < MIN_TILE) break;
+		if (tileW < min) break;
 		out.push({ cols, tileW });
 	}
-	// Whole-column steps stop above MIN_TILE (e.g. 181px); last resort: exactly MIN_TILE, row centered.
+	// Whole-column steps stop above the minimum (e.g. 181px); last resort: exactly the minimum, rows centered.
 	const last = out[out.length - 1];
-	if (!last || last.tileW > MIN_TILE + 1) out.push({ cols: Math.max(1, Math.floor((panelW + g) / (MIN_TILE + g))), tileW: MIN_TILE });
+	if (!last || last.tileW > min + 1) out.push({ cols: Math.max(1, Math.floor((panelW + g) / (min + g))), tileW: min });
 	return out;
 }
 
-function sectionFits(sec: Section, panelW: number): SectionFit[] {
-	const target = TARGET_TILE[sec.tier];
-	return colOptions(sec.tier, panelW).map(({ cols, tileW }) => {
-		const rows = Math.ceil(sec.items.length / cols);
-		const tileH = tileW + labelHeight(tileW);
-		const height = CANVAS.headingH + rows * tileH + (rows - 1) * CANVAS.gutter;
-		// Shrink penalty per item, relative to the tier target (0 when at/above target).
-		const penalty = sec.items.length * Math.max(0, (target - tileW) / target);
-		return { cols, tileW, height, penalty };
+/** Photo grid. 'bento': the first dish spans 2×2; 'wide': the first dish spans 2 columns. */
+function gridFits(sec: Section, panelW: number, o: GridOpts): SectionFit[] {
+	const g = CANVAS.gutter;
+	const target = o.target[sec.tier];
+	const n = sec.items.length;
+	return colOptions(target, o.min, panelW).map(({ cols, tileW }) => {
+		// The featured (first) dish is 2 columns wide; bento also makes it 2 rows tall.
+		const featured = o.feature === 'bento' ? n >= 3 && cols >= 3 : o.feature === 'wide' && n >= 2 && cols >= 2;
+		const bh = o.feature === 'bento' ? 2 : 1;
+		const extra = featured ? 2 * bh - 1 : 0; // cells it takes beyond one
+		const rows = Math.max(featured ? bh : 1, Math.ceil((n + extra) / cols));
+		const tileH = tileW + o.label(tileW);
+		const height = CANVAS.headingH + rows * tileH + (rows - 1) * g;
+		const penalty = n * Math.max(0, (target - tileW) / target);
+		const place = (items: LayoutItem[], x: number, y: number, w: number): Tile[] => {
+			const top = y + CANVAS.headingH;
+			const cell = (cx: number, cy: number, cw: number, ch: number, x0: number) => {
+				const rect = { x: x0 + cx * (tileW + g), y: top + cy * (tileH + g), w: cw * tileW + (cw - 1) * g, h: ch * tileH + (ch - 1) * g };
+				return { rect, photo: o.size === 'overlay' ? rect : { x: rect.x, y: rect.y, w: rect.w, h: rect.h - o.label(tileW) } };
+			};
+			if (!featured) {
+				return items.map((item, k) => {
+					const row = Math.floor(k / cols);
+					const inRow = Math.min(cols, items.length - row * cols);
+					const x0 = x + (w - (inRow * tileW + (inRow - 1) * g)) / 2; // center partial rows
+					return { item, ...cell(k % cols, row, 1, 1, x0), size: o.size };
+				});
+			}
+			const x0 = x + (w - (cols * tileW + (cols - 1) * g)) / 2;
+			const used = new Set<string>();
+			const out: Tile[] = [];
+			const bw = 2;
+			for (let cy = 0; cy < bh; cy++) for (let cx = 0; cx < bw; cx++) used.add(`${cx},${cy}`);
+			out.push({ item: items[0]!, ...cell(0, 0, bw, bh, x0), size: o.size });
+			let k = 1;
+			for (let cy = 0; k < items.length; cy++) for (let cx = 0; cx < cols && k < items.length; cx++) {
+				if (used.has(`${cx},${cy}`)) continue;
+				out.push({ item: items[k++]!, ...cell(cx, cy, 1, 1, x0), size: o.size });
+			}
+			return out;
+		};
+		return { height, penalty, place };
 	});
 }
 
-interface PageFit { fits: SectionFit[]; penalty: number; fill: number }
+/** List lines in 1 or 2 columns (column-major, like a printed menu). `photo`: a square thumbnail at the left. */
+function rowFits(sec: Section, panelW: number, heights: readonly number[], photo: boolean): SectionFit[] {
+	const g = CANVAS.gutter;
+	const n = sec.items.length;
+	const out: SectionFit[] = [];
+	for (const cols of n > 3 && panelW / 2 >= (photo ? 420 : 320) ? [1, 2] : [1]) {
+		const colW = (panelW - g * 2 * (cols - 1)) / cols;
+		for (const rowH of heights) {
+			const perCol = Math.ceil(n / cols);
+			out.push({
+				height: CANVAS.headingH + perCol * rowH,
+				penalty: n * (heights[0]! - rowH) / heights[0]! + (cols - 1) * 0.3,
+				place: (items, x, y) => items.map((item, k) => {
+					const col = Math.floor(k / perCol), r = k % perCol;
+					const rect = { x: x + col * (colW + g * 2), y: y + CANVAS.headingH + r * rowH, w: colW, h: rowH - 8 };
+					return { item, rect, photo: photo ? { x: rect.x, y: rect.y, w: rect.h, h: rect.h } : null, size: 'row' as const };
+				}),
+			});
+		}
+	}
+	return out;
+}
+
+const LABELLED: GridOpts = { target: TARGET_TILE, min: MIN_TILE, label: labelHeight, feature: 'none', size: 'regular' };
+const BOARD_ROWS = [150, 128, 110, 96, 84] as const;
+const TEXT_ROWS = [64, 56, 48, 42, 36] as const;
+
+/** How each style fits a section; which styles show the page-1 photo band. */
+const MODES: Record<LayoutStyle, { fits: (sec: Section, panelW: number) => SectionFit[]; band: 'highlights' | 'photos' | null; shares: readonly number[]; pair: boolean }> = {
+	hero: { fits: (s, w) => gridFits(s, w, LABELLED), band: 'highlights', shares: HERO_SHARES, pair: true },
+	grid: { fits: (s, w) => gridFits(s, w, LABELLED), band: null, shares: [], pair: true },
+	bento: { fits: (s, w) => gridFits(s, w, { ...LABELLED, feature: 'bento' }), band: null, shares: [], pair: true },
+	magazine: { fits: (s, w) => gridFits(s, w, { target: { main: 360, side: 280 }, min: 200, label: () => 0, feature: 'wide', size: 'overlay' }), band: 'highlights', shares: [0.48, 0.4, 0.32, 0.26], pair: true },
+	board: { fits: (s, w) => rowFits(s, w, BOARD_ROWS, true), band: null, shares: [], pair: false },
+	mixed: { fits: (s, w) => rowFits(s, w, TEXT_ROWS, false), band: 'photos', shares: [0.36, 0.3, 0.24], pair: false },
+	text: { fits: (s, w) => rowFits(s, w, TEXT_ROWS, false), band: null, shares: [], pair: false },
+};
+type Mode = (typeof MODES)[LayoutStyle];
+
+/** A unit is one section, or two small photo-grid sections side by side (so 2-dish sections don't each take a full row). */
+type Unit = Section[];
+interface UnitFit { height: number; penalty: number; place: (x: number, y: number, w: number) => SectionBlock[] }
+
+const block = (sec: Section, f: SectionFit, x: number, y: number, w: number): SectionBlock =>
+	({ title: sec.title, heading: { x, y, w, h: CANVAS.headingH }, tiles: f.place(sec.items, x, y, w) });
+
+function unitFits(u: Unit, panelW: number, mode: Mode): UnitFit[] {
+	if (u.length === 1) return mode.fits(u[0]!, panelW).map((f) => ({ height: f.height, penalty: f.penalty, place: (x, y, w) => [block(u[0]!, f, x, y, w)] }));
+	const [a, b] = u as [Section, Section];
+	const gap = CANVAS.gutter * 2;
+	const wa = Math.round((panelW - gap) * a.items.length / (a.items.length + b.items.length)), wb = panelW - gap - wa;
+	const fa = mode.fits(a, wa), fb = mode.fits(b, wb);
+	return Array.from({ length: fa.length && fb.length ? Math.max(fa.length, fb.length) : 0 }, (_, i) => {
+		const x1 = fa[Math.min(i, fa.length - 1)]!, x2 = fb[Math.min(i, fb.length - 1)]!;
+		return { height: Math.max(x1.height, x2.height), penalty: x1.penalty + x2.penalty, place: (x, y) => [block(a, x1, x, y, wa), block(b, x2, x + wa + gap, y, wb)] };
+	});
+}
+
+/** Pairs neighbouring small sections (≤ 3 dishes each, ≤ 4 together) for the photo-grid styles. */
+function toUnits(sections: Section[], mode: Mode, fullPanel: Rect): Unit[] {
+	const out: Unit[] = [];
+	for (let i = 0; i < sections.length; i++) {
+		const a = sections[i]!, b = sections[i + 1];
+		if (mode.pair && b && a.items.length <= 3 && b.items.length <= 3 && a.items.length + b.items.length <= 4 && fitPage([[a, b]], fullPanel, mode)) { out.push([a, b]); i++; }
+		else out.push([a]);
+	}
+	return out;
+}
+
+interface PageFit { fits: UnitFit[]; penalty: number; fill: number }
 
 /** Best size combination for these sections in a panel, or null if they cannot fit. */
-function fitPage(sections: Section[], panel: Rect): PageFit | null {
-	const options = sections.map((s) => sectionFits(s, panel.w));
+function fitPage(units: Unit[], panel: Rect, mode: Mode): PageFit | null {
+	const options = units.map((u) => unitFits(u, panel.w, mode));
 	if (options.some((o) => o.length === 0)) return null;
 	let best: PageFit | null = null;
-	const pick: SectionFit[] = [];
+	const pick: UnitFit[] = [];
 	const walk = (i: number, h: number, pen: number) => {
 		if (h > panel.h) return;
 		if (best && pen >= best.penalty) return;
@@ -171,7 +284,7 @@ function fitPage(sections: Section[], panel: Rect): PageFit | null {
 }
 
 /** Split a section that cannot fit the (smallest) page panel by itself into even chunks. */
-function splitOversized(sections: Section[], fullPanel: Rect): Section[] {
+function splitOversized(sections: Section[], fullPanel: Rect, mode: Mode): Section[] {
 	const out: Section[] = [];
 	for (const s of sections) {
 		let parts = 1;
@@ -183,7 +296,7 @@ function splitOversized(sections: Section[], fullPanel: Rect): Section[] {
 				items: s.items.slice(i * size, (i + 1) * size),
 			})).filter((c) => c.items.length > 0);
 		};
-		while (chunk(parts).some((c) => !fitPage([c], fullPanel))) parts++;
+		while (chunk(parts).some((c) => !fitPage([[c]], fullPanel, mode))) parts++;
 		out.push(...chunk(parts));
 	}
 	return out;
@@ -191,9 +304,9 @@ function splitOversized(sections: Section[], fullPanel: Rect): Section[] {
 
 // ---------- pagination (DP) ----------
 
-interface Plan { pages: { sections: Section[]; fit: PageFit; panel: Rect }[] }
+interface Plan { pages: { sections: Unit[]; fit: PageFit; panel: Rect }[] }
 
-function paginate(sections: Section[], firstPanel: Rect, fullPanel: Rect, pageWeight: number): Plan {
+function paginate(sections: Unit[], firstPanel: Rect, fullPanel: Rect, pageWeight: number, mode: Mode): Plan {
 	const n = sections.length;
 	// dp[i] = best plan for sections[i..] where page containing sections[i] is NOT the first page.
 	const memo = new Map<string, { cost: number; plan: Plan } | null>();
@@ -205,7 +318,7 @@ function paginate(sections: Section[], firstPanel: Rect, fullPanel: Rect, pageWe
 		let best: { cost: number; plan: Plan } | null = null;
 		for (let j = i + 1; j <= n; j++) {
 			const group = sections.slice(i, j);
-			const fit = fitPage(group, panel);
+			const fit = fitPage(group, panel, mode);
 			if (!fit) break; // adding more sections only makes it worse
 			const rest = solve(j, false);
 			if (!rest) continue;
@@ -237,65 +350,59 @@ function placeHighlights(items: LayoutItem[], band: Rect): Tile[] {
 
 function placeSections(page: Plan['pages'][number]): SectionBlock[] {
 	const { panel, sections, fit } = page;
-	const g = CANVAS.gutter;
 	const used = fit.fits.reduce((s, f) => s + f.height, 0) + CANVAS.sectionGap * (sections.length - 1);
 	// Distribute leftover space: half as extra gap between sections, half as top/bottom padding.
 	const slack = panel.h - used;
 	const extraGap = sections.length > 1 ? Math.min(slack / 2 / (sections.length - 1), 40) : 0;
 	let y = panel.y + (slack - extraGap * (sections.length - 1)) / 2;
-	return sections.map((sec, si) => {
-		const { cols, tileW } = fit.fits[si];
-		const tileH = tileW + labelHeight(tileW);
-		const heading = { x: panel.x, y, w: panel.w, h: CANVAS.headingH };
-		const tiles: Tile[] = sec.items.map((item, k) => {
-			const row = Math.floor(k / cols);
-			const inRow = Math.min(cols, sec.items.length - row * cols);
-			const rowW = inRow * tileW + (inRow - 1) * g;
-			const x0 = panel.x + (panel.w - rowW) / 2; // center partial rows
-			const rect = { x: x0 + (k % cols) * (tileW + g), y: y + CANVAS.headingH + row * (tileH + g), w: tileW, h: tileH };
-			return { item, rect, photo: { x: rect.x, y: rect.y, w: tileW, h: tileW }, size: 'regular' as const };
-		});
-		y += fit.fits[si].height + CANVAS.sectionGap + extraGap;
-		return { title: sec.title, heading, tiles };
+	return fit.fits.flatMap((f) => {
+		const blocks = f.place(panel.x, y, panel.w);
+		y += f.height + CANVAS.sectionGap + extraGap;
+		return blocks;
 	});
 }
 
 // ---------- public API ----------
 
-export function buildVariant(items: LayoutItem[], aspect: Aspect, id: VariantId): Variant {
+export function buildVariant(items: LayoutItem[], aspect: Aspect, id: VariantId, style: LayoutStyle = 'hero'): Variant {
 	const f = frameFor(aspect);
-	const highlights = pickHighlights(items);
+	const mode = MODES[style];
+	// Band dishes: highlights (shown only there), or for 'mixed' up to 4 dishes with photos (still listed below).
+	const band = mode.band === 'highlights' ? pickHighlights(items)
+		: mode.band === 'photos' ? [...items].filter((i) => i.showInCollage && i.hasPhoto).sort((a, b) => Number(b.isHighlight) - Number(a.isHighlight) || byName(a, b)).slice(0, 4)
+		: [];
+	const exclude = new Set(mode.band === 'highlights' ? band.map((h) => h.id) : []);
 	const pageWeight = id === 'compact' ? 1e6 : 3;
-	// Roomy keeps the biggest hero; compact may shrink it when that saves a post.
-	const shares = highlights.length ? (id === 'roomy' ? [HERO_SHARES[0]] : [...HERO_SHARES]) : [0];
-	let best: { band: Rect; plan: Plan } | null = null;
+	// Roomy keeps the biggest band; compact may shrink it when that saves a post.
+	const shares = band.length ? (id === 'roomy' ? [mode.shares[0]!] : [...mode.shares]) : [0];
+	let best: { rect: Rect; plan: Plan } | null = null;
 	for (const share of shares) {
 		const bandH = Math.round(f.body.h * share);
-		const band = { x: f.body.x, y: f.body.y, w: f.body.w, h: bandH };
+		const rect = { x: f.body.x, y: f.body.y, w: f.body.w, h: bandH };
 		const gap = CANVAS.gutter * 1.5;
-		const firstPanel = highlights.length ? { x: f.body.x, y: f.body.y + bandH + gap, w: f.body.w, h: f.body.h - bandH - gap } : f.body;
-		const sections = splitOversized(buildSections(items, new Set(highlights.map((h) => h.id))), firstPanel);
-		const plan = sections.length ? paginate(sections, firstPanel, f.body, pageWeight) : { pages: [] as Plan['pages'] };
-		if (!best || plan.pages.length < best.plan.pages.length) best = { band, plan };
+		const firstPanel = band.length ? { x: f.body.x, y: f.body.y + bandH + gap, w: f.body.w, h: f.body.h - bandH - gap } : f.body;
+		const sections = toUnits(splitOversized(buildSections(items, exclude), firstPanel, mode), mode, firstPanel);
+		const plan = sections.length ? paginate(sections, firstPanel, f.body, pageWeight, mode) : { pages: [] as Plan['pages'] };
+		if (!best || plan.pages.length < best.plan.pages.length) best = { rect, plan };
 	}
-	const { band, plan } = best!;
+	const { rect, plan } = best!;
 
 	const total = Math.max(1, plan.pages.length);
 	const pages: Page[] = plan.pages.map((p, index) => ({
-		index, total, header: f.header, footer: f.footer,
-		highlights: index === 0 ? placeHighlights(highlights, band) : [],
+		style, index, total, header: f.header, footer: f.footer,
+		highlights: index === 0 ? placeHighlights(band, rect) : [],
 		sections: placeSections(p),
 	}));
-	if (pages.length === 0 && highlights.length) {
-		pages.push({ index: 0, total: 1, header: f.header, footer: f.footer, highlights: placeHighlights(highlights, f.body), sections: [] });
+	if (pages.length === 0 && band.length) {
+		pages.push({ style, index: 0, total: 1, header: f.header, footer: f.footer, highlights: placeHighlights(band, f.body), sections: [] });
 	}
-	return { id, pages };
+	return { id, style, pages };
 }
 
 /** Variants for the picker; identical results are collapsed. */
-export function buildVariants(items: LayoutItem[], aspect: Aspect): Variant[] {
-	const compact = buildVariant(items, aspect, 'compact');
-	const roomy = buildVariant(items, aspect, 'roomy');
+export function buildVariants(items: LayoutItem[], aspect: Aspect, style: LayoutStyle = 'hero'): Variant[] {
+	const compact = buildVariant(items, aspect, 'compact', style);
+	const roomy = buildVariant(items, aspect, 'roomy', style);
 	return JSON.stringify(compact.pages) === JSON.stringify(roomy.pages) ? [compact] : [compact, roomy];
 }
 
